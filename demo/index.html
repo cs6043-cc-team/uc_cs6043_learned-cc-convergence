@@ -2,215 +2,546 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Congestion Control Replay</title>
-<meta name="description" content="Replay of logged simulator runs comparing CUBIC, a simplified BBR and a learned congestion controller (Aurora).">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<style>body{margin:0}[hidden]{display:none!important}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Do Learned Congestion Controllers Converge?</title>
+<meta name="description" content="A guided, interactive companion to the CS 6043 term project: AIMD-based congestion control converges to a fair share; the learned controller Aurora does not.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* layout: control strip on top, then a two-column bench — animation + time series left, phase plane / readouts right */
+/* Layout: a fixed chapter rail on the left (top strip on phones), one chapter on screen at a time;
+   every chapter = claim, interactive figure, what to notice, pointer into the written report. */
 :root{
-  --bg:#f3f5f8; --panel:#ffffff; --ink:#18212d; --muted:#5b6878; --line:#d5dbe4; --grid:#e6eaf0;
-  --cubic:#185fa5; --bbr:#0f7a5f; --aurora:#d2562b; --second:#8a94a3; --drop:#c22f2f; --range:#f6e7c8;
-  --fair:#3b7a12; --eff:#a63a3a; --focus:#185fa5;
-  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  --bg:#f4f5f2; --panel:#ffffff; --ink:#1c2321; --muted:#5d6764; --faint:#8b9491; --line:#dadfdb; --grid:#e9ece9;
+  --accent:#1f5f5b; --accent-soft:#e1eeec; --range:#f3ead6;
+  --reno:#7c8580; --cubic:#1f5fa8; --vegas:#7a5cc7; --bbr:#14805e; --aurora_s0:#d4572a; --aurora_s1:#9a3460;
+  --fair:#3f7d1c; --eff:#a8402f;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#10151c; --panel:#18202a; --ink:#e7ecf2; --muted:#9aa7b7; --line:#2c3846; --grid:#222c38;
-  --cubic:#6fb0ee; --bbr:#55cfae; --aurora:#f08a62; --second:#7d8a9b; --drop:#f07070; --range:#3a3221;
-  --fair:#8fcf5c; --eff:#e48a8a; --focus:#6fb0ee; color-scheme:dark}}
+  --bg:#121615; --panel:#1a201f; --ink:#e6ebe9; --muted:#9aa5a1; --faint:#6f7a76; --line:#2b3432; --grid:#232b29;
+  --accent:#7cc4bc; --accent-soft:#1f2f2d; --range:#33301f;
+  --reno:#a4ada9; --cubic:#6aa7ec; --vegas:#a891f0; --bbr:#4cc79a; --aurora_s0:#f08a5d; --aurora_s1:#e07aa6;
+  --fair:#8fcf5c; --eff:#ee8a78; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#10151c; --panel:#18202a; --ink:#e7ecf2; --muted:#9aa7b7; --line:#2c3846; --grid:#222c38;
-  --cubic:#6fb0ee; --bbr:#55cfae; --aurora:#f08a62; --second:#7d8a9b; --drop:#f07070; --range:#3a3221;
-  --fair:#8fcf5c; --eff:#e48a8a; --focus:#6fb0ee; color-scheme:dark}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
-.wrap{max-width:1180px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
-h1{font-family:var(--display);font-size:24px;font-weight:600;margin:0;text-wrap:balance}
-.lede{color:var(--muted);margin:2px 0 0;max-width:70ch}
-h2{font-family:var(--display);font-size:14px;font-weight:600;margin:0 0 6px}
-.tabs{display:flex;flex-wrap:wrap;gap:6px}
-button,select{font:inherit;color:var(--ink)}
-.tab{background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
-.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.strip{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
-.strip label{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
-.strip select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
-#play{background:var(--ink);color:var(--bg);border:0;border-radius:6px;padding:7px 16px;cursor:pointer;min-width:74px}
-#scrub{flex:1 1 220px;min-width:140px}
-.val{font-family:var(--mono);font-size:13px;color:var(--ink);min-width:9ch;font-variant-numeric:tabular-nums}
-.note{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--muted)}
-.note.out{border-color:var(--aurora);color:var(--aurora)}
-.bench{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px;align-items:start}
-@media (max-width:820px){.bench{grid-template-columns:minmax(0,1fr)}}
-.col{display:flex;flex-direction:column;gap:14px;min-width:0}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+  --bg:#121615; --panel:#1a201f; --ink:#e6ebe9; --muted:#9aa5a1; --faint:#6f7a76; --line:#2b3432; --grid:#232b29;
+  --accent:#7cc4bc; --accent-soft:#1f2f2d; --range:#33301f;
+  --reno:#a4ada9; --cubic:#6aa7ec; --vegas:#a891f0; --bbr:#4cc79a; --aurora_s0:#f08a5d; --aurora_s1:#e07aa6;
+  --fair:#8fcf5c; --eff:#ee8a78; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.shell{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+nav.rail{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);padding:28px 20px 24px max(20px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:22px}
+.brand{display:flex;flex-direction:column;gap:6px}
+.brand .course{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.brand .name{font-weight:600;font-size:17px;line-height:1.3;text-wrap:balance}
+.chapters{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;counter-reset:ch}
+.chapters a{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:8px 10px;border-radius:6px;color:var(--muted);text-decoration:none;font-size:14px;line-height:1.35}
+.chapters a span.n{font-family:var(--mono);font-size:12px;color:var(--faint);padding-top:1px}
+.chapters a:hover{background:var(--accent-soft);color:var(--ink)}
+.chapters a[aria-current="true"]{background:var(--accent-soft);color:var(--ink);font-weight:500}
+.chapters a[aria-current="true"] span.n{color:var(--accent)}
+.rail .foot{margin-top:auto;font-size:12px;color:var(--faint);display:flex;flex-direction:column;gap:6px}
+.rail .foot kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--muted)}
+main{padding-block:40px 56px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));min-width:0}
+.chapter{max-width:1020px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+h1,h2{margin:0;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:30px;line-height:1.2}
+.lede{margin:0;color:var(--muted);font-size:17px;max-width:70ch}
+.figure{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.group{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.group .lbl{font-size:12px;color:var(--muted);margin-right:2px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em}
+.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:4px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.4}
+.chip:hover{border-color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.chip .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.chip.off{opacity:.45}
+.btn{font:inherit;font-size:13px;font-weight:500;border:0;background:var(--accent);color:var(--panel);border-radius:6px;padding:6px 14px;cursor:pointer;min-width:76px}
+.tag{font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:4px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.in{background:var(--range);border-color:transparent;color:var(--ink)}
+input[type=range]{accent-color:var(--accent);width:180px}
+.val{font-family:var(--mono);font-size:13px;min-width:6ch;font-variant-numeric:tabular-nums}
 canvas{display:block;width:100%}
-.what{color:var(--muted);font-size:13px;margin:0}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.caption{font-size:13px;color:var(--muted);margin:0}
+.notice{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+.notice > div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.notice h3{margin:0 0 6px;font-size:13px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.notice ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.notice p{margin:0;font-size:14px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.pager{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:16px}
+.pager button{font:inherit;font-size:14px;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:8px 14px;cursor:pointer;max-width:48%;text-align:left}
+.pager button:hover{border-color:var(--muted)}
+.pager .next{margin-left:auto;text-align:right}
+.pager small{display:block;color:var(--faint);font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:12px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.04em}
+td.r,th.r{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
 .tblwrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums;white-space:nowrap}
-th:first-child,td:first-child{text-align:left}
-th{color:var(--muted);font-weight:500}
-td{font-family:var(--mono)}
-td:first-child{font-family:var(--body);font-weight:500}
-.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.foot{color:var(--muted);font-size:12px;margin:0}
+pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.55}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.links a{display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-decoration:none;color:var(--ink)}
+.links a:hover{border-color:var(--accent)}
+.links a small{color:var(--muted);font-size:13px}
+.links a.disabled{pointer-events:none;opacity:.6}
+.takeaways{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;max-width:75ch}
+@media (max-width:900px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  nav.rail{position:sticky;top:0;z-index:5;height:auto;flex-direction:row;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));border-right:0;border-bottom:1px solid var(--line);background:var(--bg);overflow-x:auto}
+  .brand,.rail .foot{display:none}
+  .chapters{flex-direction:row;gap:4px}
+  .chapters a{grid-template-columns:auto;padding:6px 10px;white-space:nowrap}
+  .chapters a span.t{display:none}
+  main{padding-block:24px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  h2{font-size:24px}
+  .notice{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
-<body><div class="wrap">
-  <header>
-    <h1>Congestion control replay</h1>
-    <p class="lede">CUBIC, a simplified BBR and a learned controller (Aurora, trained with PPO) on the same simulated bottleneck. Every curve is a logged run of our packet-level simulator, replayed here.</p>
-  </header>
-
-  <div class="tabs" role="tablist" aria-label="Experiment">
-    <button class="tab" role="tab" data-mode="fair" aria-selected="true">Fairness</button>
-    <button class="tab" role="tab" data-mode="loss" aria-selected="false">Random loss</button>
-    <button class="tab" role="tab" data-mode="bw" aria-selected="false">Link rate</button>
-    <button class="tab" role="tab" data-mode="lte" aria-selected="false">LTE trace</button>
-  </div>
-
-  <div class="strip">
-    <label id="pairWrap">Flows <select id="pair"></select></label>
-    <label id="stepWrap" hidden><span id="stepName">Loss</span> <input type="range" id="step" min="0" max="5" step="1" value="0"><span class="val" id="stepVal"></span></label>
-    <span class="note" id="range" hidden></span>
-    <button id="play" type="button">Pause</button>
-    <label>Speed <select id="speed"><option value="2">2×</option><option value="6" selected>6×</option><option value="15">15×</option></select></label>
-    <input type="range" id="scrub" min="0" max="100" step="1" value="0" aria-label="Time">
-    <span class="val" id="clock">0.0 s</span>
-  </div>
-
-  <div class="bench">
-    <div class="col">
-      <div class="card"><h2>Bottleneck</h2><canvas id="road" height="120"></canvas></div>
-      <div class="card"><h2>Throughput (pkt/s, 1 s average)</h2><canvas id="chart" height="260"></canvas></div>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Chapters">
+    <div class="brand">
+      <span class="course">CS 6043 · Term project</span>
+      <span class="name">Do learned congestion controllers converge like AIMD?</span>
     </div>
-    <div class="col">
-      <div class="card" id="phaseCard"><h2>Chiu–Jain phase plane</h2><canvas id="phase" height="300"></canvas>
-        <p class="what">Each point is (flow 1, flow 2) throughput. A fair controller drifts to where the two dashed lines cross.</p></div>
-      <div class="card"><h2 id="tblTitle">Run averages</h2><div class="tblwrap"><table id="tbl"></table></div>
-        <p class="what" id="what"></p></div>
+    <ol class="chapters" id="toc"></ol>
+    <div class="foot">
+      <span><kbd>←</kbd> <kbd>→</kbd> previous / next chapter</span>
+      <span id="gen"></span>
     </div>
-  </div>
-  <p class="foot">Link: 100 ms base RTT, drop-tail queue. Packets in the animation are drawn from logged throughput, one dot per fixed number of packets; red dots are drops. Aurora policy: seed 0, 4M PPO steps.</p>
+  </nav>
+
+  <main id="main">
+    <!-- 1 -->
+    <section class="chapter" data-ch="1" data-title="The problem" hidden>
+      <div class="eyebrow">Chapter 1 · Background</div>
+      <h2>A sender has to find the bottleneck rate without being told it</h2>
+      <p class="lede">Every flow crosses a bottleneck link with a queue in front of it. Send slower than the link and capacity is wasted; send faster and packets pile up in the queue, then get dropped. The goal is the <em>ideal operating point</em>: sending rate ≈ bottleneck bandwidth, with a small queue.</p>
+      <div class="figure">
+        <div class="controls">
+          <div class="group" id="c1-algo"><span class="lbl">Algorithm</span></div>
+          <button class="btn" id="c1-play" type="button">Pause</button>
+          <input type="range" id="c1-scrub" min="0" max="100" value="0" aria-label="Time">
+          <span class="val" id="c1-clock">0.0 s</span>
+        </div>
+        <canvas id="c1-road" height="130" aria-label="Animation of packets queueing at the bottleneck"></canvas>
+        <canvas id="c1-chart" height="220" aria-label="Throughput and queue over time"></canvas>
+        <p class="caption">One flow, 300 pkt/s bottleneck, 100 ms base RTT, 60-packet drop-tail queue. Dots are packets (one dot per several packets); red dots are drops.</p>
+      </div>
+      <div class="notice">
+        <div><h3>What to notice</h3><ul id="c1-notes"></ul></div>
+        <div><h3>In the report</h3><p>Section 2 (Background) and E0 (Validation): each algorithm reproduces its textbook behaviour before any comparison.</p></div>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section class="chapter" data-ch="2" data-title="AIMD converges" hidden>
+      <div class="eyebrow">Chapter 2 · Experiment E5</div>
+      <h2>AIMD pulls two flows to the fair point, wherever they start</h2>
+      <p class="lede">Plot flow 1's throughput against flow 2's. The diagonal is the <em>fairness line</em> (equal shares) and the anti-diagonal the <em>efficiency line</em> (link full). Additive increase moves both flows up by the same amount; multiplicative decrease cuts the larger flow more. Chiu and Jain (1989) proved this ends at the intersection.</p>
+      <div class="figure">
+        <div class="controls">
+          <div class="group" id="c2-algo"><span class="lbl">Algorithm</span></div>
+          <div class="group" id="c2-start"><span class="lbl">Start</span></div>
+          <button class="btn" id="c2-play" type="button">Replay</button>
+        </div>
+        <div class="split" id="c2-planes"></div>
+        <p class="caption">Two flows of the same algorithm on a 300 pkt/s link, started at the given fractions of capacity. Circle = start, filled dot = now, cross = average over the second half of the run.</p>
+      </div>
+      <div class="notice">
+        <div><h3>What to notice</h3><ul id="c2-notes"></ul></div>
+        <div><h3>In the report</h3><p>Section 6, E5 (Chiu–Jain phase plane) and section 2.2 for the AIMD argument.</p></div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section class="chapter" data-ch="3" data-title="Aurora does not" hidden>
+      <div class="eyebrow">Chapter 3 · Experiment E5</div>
+      <h2>Aurora, a learned controller, stays where it starts</h2>
+      <p class="lede">Aurora (ICML 2019) replaces the rule with a neural network trained by reinforcement learning. Its reward scores only its own throughput, latency and loss; nothing in it rewards moving toward a fair share. Same link, same starting points:</p>
+      <div class="figure">
+        <div class="controls">
+          <div class="group" id="c3-seed"><span class="lbl">Aurora model</span></div>
+          <div class="group" id="c3-start"><span class="lbl">Start</span></div>
+          <button class="btn" id="c3-play" type="button">Replay</button>
+        </div>
+        <div class="split" id="c3-planes"></div>
+        <p class="caption">CUBIC is the Linux default. Aurora was trained by us with PPO on links of 100–500 pkt/s; this link (300 pkt/s) is inside its training range.</p>
+      </div>
+      <div class="notice">
+        <div><h3>What to notice</h3><ul id="c3-notes"></ul></div>
+        <div><h3>In the report</h3><p>Section 6, E5 and E4 (Jain's index with 2 and 4 flows), and the Discussion: "fail to generalize" is better described as "fail to converge".</p></div>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section class="chapter" data-ch="4" data-title="Even inside training" hidden>
+      <div class="eyebrow">Chapter 4 · Experiment E1</div>
+      <h2>The end point depends on the starting point, even inside the training range</h2>
+      <p class="lede">One flow alone on the link. Drag the starting rate: a converging controller ends at full utilization from every start. Aurora's end point moves with its start, on links it was trained for.</p>
+      <div class="figure">
+        <div class="controls">
+          <div class="group" id="c4-link"><span class="lbl">Link</span></div>
+          <div class="group"><span class="lbl">Start</span><input type="range" id="c4-init" min="0" max="5" step="1" value="0" aria-label="Initial rate"><span class="val" id="c4-initval"></span></div>
+        </div>
+        <div class="group" id="c4-algos"><span class="lbl">Show</span></div>
+        <div class="split">
+          <div><canvas id="c4-ts" height="260" aria-label="Utilization over time"></canvas><p class="caption">Utilization over time from the chosen start.</p></div>
+          <div><canvas id="c4-sum" height="260" aria-label="Final utilization against starting rate"></canvas><p class="caption">Final utilization against starting rate. Flat = converges.</p></div>
+        </div>
+      </div>
+      <div class="notice">
+        <div><h3>What to notice</h3><ul id="c4-notes"></ul></div>
+        <div><h3>In the report</h3><p>Section 6, E1 (Find) and E2 (Stay): the same under-use shows up in link-rate sweeps from 100 to 300 pkt/s.</p></div>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section class="chapter" data-ch="5" data-title="Strengths and costs" hidden>
+      <div class="eyebrow">Chapter 5 · Experiments E2 and E3</div>
+      <h2>Aurora shrugs off random loss, but pays for it elsewhere</h2>
+      <p class="lede">Loss-based controllers read every drop as congestion, so wireless-style random loss cuts their rate. Aurora does not react to small random loss. The same insensitivity hurts when the capacity itself swings, as on a real LTE link.</p>
+      <div class="figure">
+        <div class="group" id="c5-algos"><span class="lbl">Show</span></div>
+        <div class="split">
+          <div><canvas id="c5-loss" height="270" aria-label="Utilization against random loss rate"></canvas><p class="caption" id="c5-losscap"></p></div>
+          <div><canvas id="c5-lte" height="270" aria-label="Throughput on an LTE capacity trace"></canvas><p class="caption" id="c5-ltecap"></p></div>
+        </div>
+      </div>
+      <div class="notice">
+        <div><h3>What to notice</h3><ul id="c5-notes"></ul></div>
+        <div><h3>In the report</h3><p>Section 6, E3 (Random loss) and E2 (real LTE traces). Prior work [Mazilu et al.] reports the same loss tolerance for learned controllers.</p></div>
+      </div>
+    </section>
+
+    <!-- 6 -->
+    <section class="chapter" data-ch="6" data-title="Takeaways" hidden>
+      <div class="eyebrow">Chapter 6 · Conclusion</div>
+      <h2>Convergence is a design property, not something the reward teaches</h2>
+      <ol class="takeaways">
+        <li><strong>Hand-designed controllers converge.</strong> Reno, CUBIC and BBR reach the same, fair operating point from every start; the spread of final utilization across starts is below 0.001.</li>
+        <li><strong>Aurora does not.</strong> Its end point follows its starting point for single flows and for pairs, inside its training range as well as outside it.</li>
+        <li><strong>A mechanism is necessary but not sufficient.</strong> Vegas has an explicit rule yet is unfair, because the rule depends on an accurate base-RTT estimate.</li>
+        <li><strong>Learned behaviour depends on the training run.</strong> Retraining Aurora on a second machine kept the qualitative behaviour but moved individual numbers; the hand-designed results were identical.</li>
+      </ol>
+      <div class="links" id="links"></div>
+      <div class="figure">
+        <h3 style="margin:0;font-size:15px">Reproduce every figure on this page</h3>
+        <pre>git clone https://github.com/chenee0713/uc_cs6043_learned-cc-convergence.git
+cd uc_cs6043_learned-cc-convergence
+make install &amp;&amp; source .venv/bin/activate
+make traces
+ccsim train --seed 0 &amp;&amp; ccsim train --seed 1   # optional: trained policies are included
+ccsim demo                                      # regenerates this page's data</pre>
+        <p class="caption">Simulator limits: one bottleneck, idealized loss detection, simplified BBR (v1 state machine with the v3 loss bound), Aurora retrained by us. See section 11 of the report.</p>
+      </div>
+    </section>
+
+    <div class="chapter"><div class="pager" id="pager"></div></div>
+  </main>
 </div>
+
 <script src="data.js"></script>
 <script>
-(function(){
-const D=window.DEMO, $=id=>document.getElementById(id);
-const NAME={cubic:"CUBIC",bbr:"BBR",aurora:"Aurora"};
-const LOSS=Object.keys(D.loss), BW=Object.keys(D.bw);
-const TEXT={
- fair:"The second flow joins at 20 s. Watch whether the pair moves toward equal shares.",
- loss:"Loss here is random, not caused by a full queue. Loss-based controllers read it as congestion and slow down.",
- bw:"Aurora was trained on links of 100 to 500 pkt/s. Drag the rate outside that range.",
- lte:"Capacity follows a recorded Verizon LTE downlink trace (Mahimahi), which swings far outside the training range."};
-let S={mode:"fair",pair:2,step:0,i:0,playing:true,speed:6,last:0};
-let C={};
-function tokens(){const cs=getComputedStyle(document.documentElement);
- ["ink","muted","line","grid","cubic","bbr","aurora","second","drop","range","fair","eff","panel"].forEach(k=>C[k]=cs.getPropertyValue("--"+k).trim());}
-function runs(){ if(S.mode==="fair")return [D.fair[S.pair]]; if(S.mode==="loss")return D.loss[LOSS[S.step]];
- if(S.mode==="bw")return D.bw[BW[S.step]]; return D.lte;}
-function col(run,f){const n=run.flows[f]; return (S.mode==="fair"&&f===1&&run.flows[0]===n)?C.second:C[n];}
-function smooth(a,k){const o=new Array(a.length);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=k)s-=a[i-k];o[i]=s/Math.min(i+1,k);}return o;}
-function prep(){runs().forEach(r=>{ if(r._s)return; r._s=r.thr.map(a=>smooth(a,5));
-  r._cum=r.thr.map(a=>{const c=[0];for(let i=0;i<a.length;i++)c.push(c[i]+a[i]*r.dt);return c;});});}
-function fit(cv,h){const dpr=window.devicePixelRatio||1,w=cv.clientWidth;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.height=h+"px";
- const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);return [g,w,h];}
-function txt(g,s,x,y,c,al,f){g.fillStyle=c;g.textAlign=al||"left";g.font=(f||"12px")+" Inter, system-ui, sans-serif";g.fillText(s,x,y);}
+(function () {
+"use strict";
+// ---- configuration ------------------------------------------------------------
+var REPORT_URL = "";   // link to the final written report, added after submission
+var REPO_URL = "https://github.com/chenee0713/uc_cs6043_learned-cc-convergence";
 
-function drawRoad(){
- const R=runs(), laneH=S.mode==="fair"?104:78, [g,w,h]=fit($("road"),R.length*laneH+6);
- const narrow=w<460, xA=narrow?64:104, xQ=xA+10, qW=34, xP=xQ+qW+8, xB=w-(narrow?62:96), L=xB-xP, i=Math.floor(S.i), secs=3.2;
- R.forEach((r,k)=>{ const y0=k*laneH+6, nf=r.flows.length, pipeH=nf*18+10, yc=y0+laneH/2, cap=Math.max(r.cap,1);
-  const bwNow=r.bw[i]||cap, th=Math.max(4,pipeH*Math.min(1,bwNow/cap));
-  g.fillStyle=C.grid; g.fillRect(xP,yc-pipeH/2,L,pipeH);
-  g.strokeStyle=C.line; g.lineWidth=1; g.strokeRect(xP+.5,yc-th/2+.5,L-1,th-1);
-  const q=Math.min(1,(r.queue[i]||0)/r.qcap);
-  g.strokeStyle=C.muted; g.strokeRect(xQ+.5,yc-pipeH/2+.5,qW-1,pipeH-1);
-  g.fillStyle=C.muted; g.globalAlpha=.55; g.fillRect(xQ+1+(qW-2)*(1-q),yc-pipeH/2+1,(qW-2)*q,pipeH-2); g.globalAlpha=1;
-  txt(g,"queue "+(r.queue[i]||0)+"/"+r.qcap,xQ,yc+pipeH/2+14,C.muted,"left","11px");
-  const K=Math.max(cap/14,0.5), win=Math.ceil(secs/r.dt);
-  for(let f=0;f<nf;f++){ const yy=yc-pipeH/2+14+f*18, c=col(r,f), cum=r._cum[f], tNow=S.i*r.dt;
-   txt(g,NAME[r.flows[f]]+(nf>1?" "+(f+1):""),4,yy+4,c,"left","500 12px");
-   txt(g,Math.round(r._s[f][i]||0)+" pkt/s",w-4,yy+4,c,"right","12px");
-   g.fillStyle=c;
-   for(let j=Math.max(0,i-win);j<=i&&j<cum.length-1;j++){ const a=Math.floor(cum[j]/K), b=Math.floor(cum[j+1]/K);
-    for(let n=a+1;n<=b;n++){ const te=(j+(n*K-cum[j])/Math.max(cum[j+1]-cum[j],1e-9))*r.dt, x=xP+(tNow-te)/secs*L;
-     if(x>=xP&&x<=xB-3){g.beginPath();g.arc(x,yy,2.6,0,6.3);g.fill();} } }
-   g.fillStyle=C.drop;
-   for(let j=Math.max(0,i-6);j<=i;j++){ const n=Math.min(r.loss[f][j]||0,4), age=(S.i-j)/6;
-    for(let m=0;m<n;m++){g.beginPath();g.arc(xQ+6+m*7,yc+pipeH/2+18+age*14+f*3,2.4,0,6.3);g.globalAlpha=Math.max(0,1-age);g.fill();} }
-   g.globalAlpha=1; }
-  if(S.mode!=="fair"&&S.mode!=="lte") txt(g,"link "+r.cap+" pkt/s",xB,yc-pipeH/2-5,C.muted,"right","11px");
- });
+var D = window.DEMO, $ = function (id) { return document.getElementById(id); };
+var ALGOS = D.meta.algos;
+var AUR = ALGOS.filter(function (a) { return a.indexOf("aurora") === 0; });
+var CLASSIC = ALGOS.filter(function (a) { return a.indexOf("aurora") !== 0; });
+var NAME = { reno: "Reno", cubic: "CUBIC", vegas: "Vegas", bbr: "BBR" };
+function name(a) { return NAME[a] || ("Aurora (seed " + a.split("_s")[1] + ")"); }
+var C = {};
+function tokens() {
+  var cs = getComputedStyle(document.documentElement);
+  ["ink", "muted", "faint", "line", "grid", "panel", "accent", "range", "fair", "eff", "bg"].concat(ALGOS)
+    .forEach(function (k) { C[k] = cs.getPropertyValue("--" + k).trim() || cs.getPropertyValue("--aurora_s0").trim(); });
 }
-function drawChart(){
- const R=runs(), [g,w,h]=fit($("chart"),260), m={l:46,r:12,t:10,b:26}, r0=R[0], N=r0.bw.length, T=N*r0.dt;
- const ymax=(S.mode==="lte"?Math.max(...r0.bw):r0.cap)*1.12, X=t=>m.l+t/T*(w-m.l-m.r), Y=v=>h-m.b-Math.min(v,ymax)/ymax*(h-m.t-m.b);
- g.lineWidth=1; g.strokeStyle=C.grid;
- for(let k=0;k<=4;k++){const v=ymax/1.12*k/4,y=Math.round(Y(v))+.5;g.beginPath();g.moveTo(m.l,y);g.lineTo(w-m.r,y);g.stroke();txt(g,Math.round(v),m.l-6,y+4,C.muted,"right","11px");}
- const st=T>100?40:10; for(let t=0;t<=T+.01;t+=st)txt(g,t+" s",X(t),h-8,C.muted,t+st>T?"right":t?"center":"left","11px");
- g.strokeStyle=C.muted; g.setLineDash([4,3]); g.beginPath();
- for(let j=0;j<N;j++){const x=X(j*r0.dt),y=Y(r0.bw[j]); j?g.lineTo(x,y):g.moveTo(x,y);} g.stroke(); g.setLineDash([]);
- txt(g,"link capacity",w-m.r-2,Y(r0.bw[N-1])-5,C.muted,"right","11px");
- const i=Math.floor(S.i);
- R.forEach(r=>r.flows.forEach((n,f)=>{ const s=r._s[f], c=col(r,f);
-  [[N,.22,1],[i+1,1,1.8]].forEach(([end,al,lw])=>{g.globalAlpha=al;g.strokeStyle=c;g.lineWidth=lw;g.beginPath();
-   for(let j=0;j<end&&j<N;j++){const x=X(j*r.dt),y=Y(s[j]); j?g.lineTo(x,y):g.moveTo(x,y);} g.stroke();}); g.globalAlpha=1; }));
- g.strokeStyle=C.ink; g.lineWidth=1; const xc=Math.round(X(S.i*r0.dt))+.5; g.beginPath(); g.moveTo(xc,m.t); g.lineTo(xc,h-m.b); g.stroke();
+function fmt(x, d) { return (x == null || isNaN(x)) ? "–" : Number(x).toFixed(d == null ? 2 : d); }
+function pct(x) { return Math.round(x * 100) + "%"; }
+function fit(cv, h) {
+  var dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 300;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + "px";
+  var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
 }
-function drawPhase(){
- if(S.mode!=="fair")return; const r=runs()[0], cv=$("phase"), side=Math.min(cv.clientWidth,340), [g,w,h]=fit(cv,side);
- const m={l:42,r:12,t:10,b:30}, cap=r.cap, mx=cap*1.1, pw=Math.min(w-m.l-m.r,h-m.t-m.b), X=v=>m.l+v/mx*pw, Y=v=>m.t+pw-v/mx*pw;
- g.strokeStyle=C.grid; g.lineWidth=1; g.strokeRect(m.l+.5,m.t+.5,pw,pw);
- [0,cap/2,cap].forEach(v=>{txt(g,Math.round(v),X(v),m.t+pw+14,C.muted,"center","11px");txt(g,Math.round(v),m.l-5,Y(v)+4,C.muted,"right","11px");});
- txt(g,"flow 1",m.l+pw,m.t+pw+27,C.muted,"right","11px"); txt(g,"flow 2",m.l+4,m.t+12,C.muted,"left","11px");
- g.setLineDash([5,4]); g.strokeStyle=C.fair; g.beginPath(); g.moveTo(X(0),Y(0)); g.lineTo(X(cap),Y(cap)); g.stroke();
- g.strokeStyle=C.eff; g.beginPath(); g.moveTo(X(0),Y(cap)); g.lineTo(X(cap),Y(0)); g.stroke(); g.setLineDash([]);
- txt(g,"fair",X(cap)-4,Y(cap)+14,C.fair,"right","11px"); txt(g,"full link",X(cap*.78),Y(cap*.22)-6,C.eff,"left","11px");
- const k=15, a=smooth(r.thr[0],k), b=smooth(r.thr[1],k), j0=Math.round(r.start2/r.dt)+k, i=Math.floor(S.i), c=C[r.flows[0]];
- g.strokeStyle=c; g.lineWidth=1.3; g.globalAlpha=.8; g.beginPath();
- for(let j=j0;j<=i;j++){const x=X(Math.min(a[j],mx)),y=Y(Math.min(b[j],mx)); j===j0?g.moveTo(x,y):g.lineTo(x,y);} g.stroke(); g.globalAlpha=1;
- if(i>=j0){g.fillStyle=c;g.beginPath();g.arc(X(Math.min(a[i],mx)),Y(Math.min(b[i],mx)),5,0,6.3);g.fill();g.strokeStyle=C.panel;g.lineWidth=1.5;g.stroke();}
- else txt(g,"flow 2 joins at "+r.start2+" s",m.l+pw/2,m.t+pw/2,C.muted,"center","12px");
+function txt(g, s, x, y, c, al, f) {
+  g.fillStyle = c; g.textAlign = al || "left"; g.font = (f || "12px") + " 'IBM Plex Sans', system-ui, sans-serif"; g.fillText(s, x, y);
 }
-function table(){
- const R=runs(); let h="<tr><th>Flow</th><th>pkt/s</th><th>RTT ms</th><th>loss %</th></tr>";
- R.forEach(r=>r.flows.forEach((n,f)=>{h+="<tr><td><span class='sw' style='background:"+col(r,f)+"'></span>"+NAME[n]+(r.flows.length>1?" "+(f+1):"")+"</td><td>"+r.mean_thr[f]+"</td><td>"+r.mean_rtt[f]+"</td><td>"+r.loss_pct[f].toFixed(2)+"</td></tr>";}));
- if(S.mode==="fair")h+="<tr><td>Jain index</td><td colspan='3'>"+R[0].jain.toFixed(3)+"</td></tr>";
- $("tbl").innerHTML=h; $("what").textContent=TEXT[S.mode];
- $("tblTitle").textContent=S.mode==="fair"?"Averages over the second half":"Averages after warm-up";
+function chips(el, items, sel, onPick, opt) {
+  opt = opt || {};
+  el.querySelectorAll(".chip").forEach(function (b) { b.remove(); });
+  items.forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip";
+    if (opt.dot) { var d = document.createElement("span"); d.className = "dot"; d.style.background = C[it.v]; b.appendChild(d); }
+    b.appendChild(document.createTextNode(it.label));
+    if (it.tag) { var t = document.createElement("span"); t.className = "tag" + (it.tagIn ? " in" : ""); t.textContent = it.tag; b.appendChild(t); }
+    var on = opt.multi ? sel.indexOf(it.v) >= 0 : sel === it.v;
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.addEventListener("click", function () { onPick(it.v); });
+    el.appendChild(b);
+  });
 }
-function controls(){
- document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.mode===S.mode));
- $("pairWrap").hidden=S.mode!=="fair"; $("phaseCard").hidden=S.mode!=="fair";
- const st=S.mode==="loss"||S.mode==="bw"; $("stepWrap").hidden=!st; $("range").hidden=!st;
- if(st){ const keys=S.mode==="loss"?LOSS:BW; $("step").max=keys.length-1; $("step").value=S.step;
-  $("stepName").textContent=S.mode==="loss"?"Random loss":"Link rate";
-  const v=+keys[S.step]; $("stepVal").textContent=S.mode==="loss"?v+" %":v+" pkt/s";
-  const tr=D.train[S.mode], inside=v>=tr[0]&&v<=tr[1];
-  $("range").textContent=inside?"inside training range":"outside training range"; $("range").className="note"+(inside?"":" out"); }
- const N=runs()[0].bw.length; $("scrub").max=N-1;
+function li(html) { return "<li>" + html + "</li>"; }
+function smooth(a, k) { var o = [], s = 0; for (var i = 0; i < a.length; i++) { s += a[i]; if (i >= k) s -= a[i - k]; o.push(s / Math.min(i + 1, k)); } return o; }
+function startLabel(s) { return "(" + s[0] + ", " + s[1] + ")"; }
+
+// generic line chart: series [{v:[...], color, width, alpha, dash}], x range [0,T]
+function lineChart(cv, h, o) {
+  var r = fit(cv, h), g = r[0], w = r[1], m = { l: 44, r: 12, t: 22, b: 30 };
+  var X = function (x) { return m.l + (x - o.x0) / (o.x1 - o.x0) * (w - m.l - m.r); };
+  var Y = function (y) { return h - m.b - (Math.min(y, o.y1) - o.y0) / (o.y1 - o.y0) * (h - m.t - m.b); };
+  if (o.shade) { g.fillStyle = C.range; g.fillRect(X(o.shade[0]), m.t, X(o.shade[1]) - X(o.shade[0]), h - m.t - m.b); }
+  g.lineWidth = 1; g.strokeStyle = C.grid;
+  o.yt.forEach(function (v) { var y = Math.round(Y(v)) + .5; g.beginPath(); g.moveTo(m.l, y); g.lineTo(w - m.r, y); g.stroke(); txt(g, o.yf ? o.yf(v) : v, m.l - 6, y + 4, C.muted, "right", "11px"); });
+  o.xt.forEach(function (v, i) { txt(g, o.xf ? o.xf(v) : v, X(v), h - 10, C.muted, i === 0 ? "left" : (i === o.xt.length - 1 ? "right" : "center"), "11px"); });
+  if (o.ylab) txt(g, o.ylab, m.l, m.t - 8, C.faint, "left", "11px");
+  o.series.forEach(function (s) {
+    g.strokeStyle = s.color; g.lineWidth = s.width || 1.6; g.globalAlpha = s.alpha == null ? 1 : s.alpha;
+    g.setLineDash(s.dash || []); g.beginPath();
+    var n = s.n == null ? s.v.length : s.n;
+    for (var i = 0; i < n; i++) { var x = s.xs ? s.xs[i] : i * s.dt, y = s.v[i]; if (y == null) continue; i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); }
+    g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    if (s.dots) { g.fillStyle = s.color; for (var j = 0; j < s.v.length; j++) { g.beginPath(); g.arc(X(s.xs[j]), Y(s.v[j]), 3, 0, 6.3); g.fill(); } }
+  });
+  if (o.marker != null) { g.strokeStyle = C.ink; g.lineWidth = 1; var xm = Math.round(X(o.marker)) + .5; g.beginPath(); g.moveTo(xm, m.t); g.lineTo(xm, h - m.b); g.stroke(); }
+  return { X: X, Y: Y, g: g };
 }
-function draw(){ $("scrub").value=Math.floor(S.i); $("clock").textContent=(S.i*runs()[0].dt).toFixed(1)+" s"; drawRoad(); drawChart(); drawPhase(); }
-function reset(keepTime){ prep(); controls(); table(); const N=runs()[0].bw.length; if(!keepTime||S.i>=N)S.i=0; draw(); }
-function tick(ts){ if(S.playing){ const r=runs()[0], N=r.bw.length, dts=Math.min((ts-S.last)/1000,.1); S.i+=dts*S.speed/r.dt; if(S.i>=N-1){S.i=N-1;S.playing=false;$("play").textContent="Replay";} draw(); }
- S.last=ts; requestAnimationFrame(tick); }
-D.fair.forEach((r,k)=>{const o=document.createElement("option");o.value=k;o.textContent=NAME[r.flows[0]]+" then "+NAME[r.flows[1]];$("pair").appendChild(o);});
-$("pair").value=S.pair;
-document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{S.mode=b.dataset.mode;S.step=S.mode==="loss"?0:S.mode==="bw"?3:0;S.playing=true;$("play").textContent="Pause";reset();}));
-$("pair").addEventListener("change",e=>{S.pair=+e.target.value;S.playing=true;$("play").textContent="Pause";reset();});
-$("step").addEventListener("input",e=>{S.step=+e.target.value;reset(true);});
-$("speed").addEventListener("change",e=>S.speed=+e.target.value);
-$("scrub").addEventListener("input",e=>{S.i=+e.target.value;draw();});
-$("play").addEventListener("click",()=>{const N=runs()[0].bw.length; if(S.i>=N-1)S.i=0; S.playing=!S.playing||S.i===0; $("play").textContent=S.playing?"Pause":"Play";});
-addEventListener("resize",draw);
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{tokens();table();draw();});
-new MutationObserver(()=>{tokens();table();draw();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-if(matchMedia("(prefers-reduced-motion: reduce)").matches){S.playing=false;$("play").textContent="Play";S.i=runs()[0].bw.length-1;}
-tokens(); reset(true); (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(draw); requestAnimationFrame(tick);
+
+// phase plane with an animated trajectory
+function phasePlane(cv, run, color, cap, frac, title) {
+  var side = Math.min(cv.clientWidth || 300, 420), r = fit(cv, side), g = r[0], w = r[1], h = r[2];
+  var m = { l: 40, r: 12, t: 26, b: 34 }, pw = Math.min(w - m.l - m.r, h - m.t - m.b), mx = cap * 1.08;
+  var ox = m.l + (w - m.l - m.r - pw) / 2;
+  var X = function (v) { return ox + Math.min(v, mx) / mx * pw; }, Y = function (v) { return m.t + pw - Math.min(v, mx) / mx * pw; };
+  txt(g, title, ox, 16, C.ink, "left", "600 13px");
+  g.strokeStyle = C.grid; g.lineWidth = 1; g.strokeRect(ox + .5, m.t + .5, pw, pw);
+  [0, cap / 2, cap].forEach(function (v) { txt(g, Math.round(v), X(v), m.t + pw + 14, C.muted, "center", "11px"); txt(g, Math.round(v), ox - 5, Y(v) + 4, C.muted, "right", "11px"); });
+  txt(g, "flow 1 (pkt/s)", ox + pw, m.t + pw + 28, C.faint, "right", "11px");
+  g.setLineDash([5, 4]); g.lineWidth = 1.2;
+  g.strokeStyle = C.fair; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(cap), Y(cap)); g.stroke();
+  g.strokeStyle = C.eff; g.beginPath(); g.moveTo(X(0), Y(cap)); g.lineTo(X(cap), Y(0)); g.stroke(); g.setLineDash([]);
+  txt(g, "fair", X(cap) - 10, Y(cap) + 4, C.fair, "right", "11px");
+  txt(g, "full link", X(cap * .82), Y(cap * .18) - 8, C.eff, "left", "11px");
+  var n = Math.max(1, Math.floor(run.x.length * frac));
+  g.strokeStyle = color; g.lineWidth = 1.6; g.globalAlpha = .85; g.beginPath();
+  for (var i = 0; i < n; i++) { i ? g.lineTo(X(run.x[i]), Y(run.y[i])) : g.moveTo(X(run.x[i]), Y(run.y[i])); }
+  g.stroke(); g.globalAlpha = 1;
+  g.strokeStyle = C.ink; g.lineWidth = 1.4; g.beginPath(); g.arc(X(run.x[0]), Y(run.y[0]), 5, 0, 6.3); g.stroke();
+  g.fillStyle = color; g.beginPath(); g.arc(X(run.x[n - 1]), Y(run.y[n - 1]), 5.5, 0, 6.3); g.fill();
+  g.strokeStyle = C.panel; g.lineWidth = 1.5; g.stroke();
+  if (frac >= 1) {
+    var ex = X(run.end[0]), ey = Y(run.end[1]); g.strokeStyle = C.ink; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(ex - 6, ey - 6); g.lineTo(ex + 6, ey + 6); g.moveTo(ex - 6, ey + 6); g.lineTo(ex + 6, ey - 6); g.stroke();
+  }
+}
+
+// ---- state + animation ----------------------------------------------------------
+var S = { ch: 1, c1: { algo: "cubic", i: 0, playing: true }, c2: { algo: "reno", start: 0, t: 0 },
+  c3: { seed: AUR[0], start: 0, t: 0 }, c4: { link: 1, init: 0, show: ALGOS.slice() }, c5: { show: ["cubic", "bbr"].concat(AUR) } };
+var last = 0, ANIM = 3.2; // seconds for a phase-plane replay
+
+// pick the most telling Aurora example for chapter 3: equal start with the largest end imbalance, else the largest overall
+(function () {
+  var best = null;
+  AUR.forEach(function (a) { D.phase.runs[a].forEach(function (r, i) {
+    var g0 = Math.abs(r.end[0] - r.end[1]), gap = g0 + (D.phase.starts[i][0] === D.phase.starts[i][1] && g0 > 60 ? 1000 : 0);
+    if (!best || gap > best.gap) best = { a: a, i: i, gap: gap }; }); });
+  if (best) { S.c3.seed = best.a; S.c3.start = best.i; }
+})();
+
+function draw1() {
+  var run = D.single.runs[S.c1.algo], dt = D.single.dt, N = run.thr.length, i = Math.min(Math.floor(S.c1.i), N - 1);
+  $("c1-scrub").max = N - 1; $("c1-scrub").value = i; $("c1-clock").textContent = (i * dt).toFixed(1) + " s";
+  // road
+  var r = fit($("c1-road"), 130), g = r[0], w = r[1], h = r[2], cap = D.single.cap, qcap = D.single.qcap;
+  var xQ = 70, qW = 46, xP = xQ + qW + 10, xB = w - 70, L = xB - xP, yc = 58, pipeH = 34, color = C[S.c1.algo];
+  txt(g, "sender", 8, yc + 4, C.muted, "left", "12px"); txt(g, "receiver", w - 8, yc + 4, C.muted, "right", "12px");
+  g.fillStyle = C.grid; g.fillRect(xP, yc - pipeH / 2, L, pipeH);
+  txt(g, "bottleneck link · " + cap + " pkt/s", xP, yc - pipeH / 2 - 8, C.muted, "left", "11px");
+  var q = Math.min(1, (run.queue[i] || 0) / qcap);
+  g.strokeStyle = C.muted; g.lineWidth = 1; g.strokeRect(xQ + .5, yc - pipeH / 2 + .5, qW - 1, pipeH - 1);
+  g.fillStyle = color; g.globalAlpha = .45; g.fillRect(xQ + 1 + (qW - 2) * (1 - q), yc - pipeH / 2 + 1, (qW - 2) * q, pipeH - 2); g.globalAlpha = 1;
+  txt(g, "queue " + Math.round(run.queue[i] || 0) + " / " + qcap, xQ, yc + pipeH / 2 + 16, C.muted, "left", "11px");
+  var K = 12, secs = 1.2, win = Math.ceil(secs / dt), cum = [0];
+  for (var j = 0; j < N; j++) cum.push(cum[j] + run.thr[j] * dt);
+  g.fillStyle = color; var tNow = S.c1.i * dt;
+  for (j = Math.max(0, i - win); j <= i && j < N; j++) {
+    var a = Math.floor(cum[j] / K), b = Math.floor(cum[j + 1] / K);
+    for (var n = a + 1; n <= b; n++) { var te = (j + (n * K - cum[j]) / Math.max(cum[j + 1] - cum[j], 1e-9)) * dt, x = xP + (tNow - te) / secs * L;
+      if (x >= xP && x <= xB - 3) { g.beginPath(); g.arc(x, yc, 3, 0, 6.3); g.fill(); } } }
+  g.fillStyle = "#c22f2f";
+  for (j = Math.max(0, i - 8); j <= i; j++) { var nd = Math.min(run.drops[j] || 0, 5), age = (S.c1.i - j) / 8;
+    for (var k = 0; k < nd; k++) { g.globalAlpha = Math.max(0, 1 - age); g.beginPath(); g.arc(xQ + 8 + k * 8, yc + pipeH / 2 + 26 + age * 12, 3, 0, 6.3); g.fill(); } }
+  g.globalAlpha = 1;
+  txt(g, Math.round(smooth(run.thr, 10)[i]) + " pkt/s", w - 8, yc + 24, color, "right", "600 13px");
+  // chart
+  var T = N * dt;
+  lineChart($("c1-chart"), 220, { x0: 0, x1: T, y0: 0, y1: cap * 1.25, yt: [0, 100, 200, 300], xt: [0, 10, 20, 30], xf: function (v) { return v + " s"; }, ylab: "pkt/s",
+    series: [{ v: run.thr.map(function () { return cap; }), dt: dt, color: C.muted, width: 1, dash: [4, 3] },
+      { v: smooth(run.thr, 10), dt: dt, color: color, alpha: .25 }, { v: smooth(run.thr, 10), dt: dt, color: color, n: i + 1, width: 2 },
+      { v: run.queue.map(function (x) { return x * cap / qcap / 2; }), dt: dt, color: C.faint, width: 1, n: i + 1 }],
+    marker: S.c1.i * dt });
+  var tail = run.queue.slice(Math.floor(N / 2)), mq = tail.reduce(function (s, x) { return s + x; }, 0) / tail.length;
+  var drops = run.drops.reduce(function (s, x) { return s + x; }, 0);
+  var why = { cubic: "CUBIC grows until the queue overflows, backs off by 30 %, and repeats: it needs loss to find the limit.",
+    vegas: "Vegas watches the RTT and stops growing once a few packets are queued, so it never fills the queue.",
+    bbr: "BBR estimates the bottleneck rate and minimum RTT and paces at that rate, keeping the queue nearly empty." }[S.c1.algo];
+  $("c1-notes").innerHTML = li(why) + li("Average queue in the second half: <span class='num'>" + fmt(mq, 1) + "</span> of " + qcap + " packets; drops over the run: <span class='num'>" + drops + "</span>.") +
+    li("Utilization: <span class='num'>" + pct(run.util) + "</span>. All three find the operating point; they differ in how much queue they keep. The grey line in the chart is the queue (scaled).");
+}
+
+function phaseRun(a, i) { return D.phase.runs[a][i]; }
+function draw2() {
+  var frac = Math.min(1, S.c2.t / ANIM), host = $("c2-planes");
+  if (!host.children.length) host.innerHTML = '<canvas id="c2-cv" aria-label="Phase plane"></canvas>';
+  var run = phaseRun(S.c2.algo, S.c2.start);
+  phasePlane($("c2-cv"), run, C[S.c2.algo], D.phase.cap, frac, name(S.c2.algo) + " · start " + startLabel(D.phase.starts[S.c2.start]));
+  var ends = D.phase.runs[S.c2.algo].map(function (r) { return r.end; });
+  var maxDev = Math.max.apply(null, ends.map(function (e) { return Math.abs(e[0] - e[1]); }));
+  var notes = li("End point from this start: <span class='num'>(" + fmt(run.end[0], 0) + ", " + fmt(run.end[1], 0) + ")</span> pkt/s; the fair point is (150, 150).") +
+    li("Across all five starts, the largest gap between the two flows at the end is <span class='num'>" + fmt(maxDev, 0) + "</span> pkt/s. Try the other starts: the end point barely moves.");
+  if (S.c2.algo === "vegas") notes += li("Vegas is the exception among hand-designed controllers: it has a convergence rule, but the rule depends on each flow's estimate of the base RTT. The flow that measures it while the queue is already occupied overestimates it and takes more.");
+  else notes += li("The zig-zag toward the diagonal is AIMD at work: both flows grow together, and each loss cuts the larger flow more.");
+  $("c2-notes").innerHTML = notes;
+}
+function draw3() {
+  var frac = Math.min(1, S.c3.t / ANIM), host = $("c3-planes");
+  if (!host.children.length) host.innerHTML = '<canvas id="c3-a" aria-label="CUBIC phase plane"></canvas><canvas id="c3-b" aria-label="Aurora phase plane"></canvas>';
+  var st = D.phase.starts[S.c3.start], rc = phaseRun("cubic", S.c3.start), ra = phaseRun(S.c3.seed, S.c3.start);
+  phasePlane($("c3-a"), rc, C.cubic, D.phase.cap, frac, "CUBIC · start " + startLabel(st));
+  phasePlane($("c3-b"), ra, C[S.c3.seed], D.phase.cap, frac, name(S.c3.seed) + " · start " + startLabel(st));
+  var ends = D.phase.runs[S.c3.seed].map(function (r, i) { return startLabel(D.phase.starts[i]) + " → (" + fmt(r.end[0], 0) + ", " + fmt(r.end[1], 0) + ")"; });
+  var notes = li("CUBIC ends at <span class='num'>(" + fmt(rc.end[0], 0) + ", " + fmt(rc.end[1], 0) + ")</span>; Aurora ends at <span class='num'>(" + fmt(ra.end[0], 0) + ", " + fmt(ra.end[1], 0) + ")</span> pkt/s.");
+  if (st[0] === st[1] && Math.abs(ra.end[0] - ra.end[1]) > 60) notes += li("<strong>Both flows started at the same rate</strong>, yet one ends with " + pct(Math.max(ra.end[0], ra.end[1]) / D.phase.cap) + " of the link. Symmetry alone does not make a learned policy fair.");
+  notes += li("All five starts for this model: <span class='num'>" + ends.join("; ") + "</span>. The larger flow stays larger; two low starts both stay low.");
+  $("c3-notes").innerHTML = notes;
+}
+
+function draw4() {
+  var L = D.conv.links[S.c4.link], runs = D.conv.runs[S.c4.link], ii = S.c4.init, inits = D.conv.inits;
+  $("c4-initval").textContent = inits[ii] + "× capacity";
+  var anyRun = runs[ALGOS[0]][ii], T = anyRun.thr.length * D.conv.dt;
+  var series = [];
+  S.c4.show.forEach(function (a) { var r = runs[a][ii]; series.push({ v: r.thr.map(function (x) { return x / L.bw; }), dt: D.conv.dt, color: C[a], width: a.indexOf("aurora") === 0 ? 2.2 : 1.5 }); });
+  lineChart($("c4-ts"), 260, { x0: 0, x1: T, y0: 0, y1: 1.15, yt: [0, .25, .5, .75, 1], yf: function (v) { return pct(v); }, xt: [0, Math.round(T / 2), Math.round(T)], xf: function (v) { return v + " s"; }, ylab: "utilization", series: series });
+  var s2 = [];
+  S.c4.show.forEach(function (a) { s2.push({ v: runs[a].map(function (r) { return r.util; }), xs: inits.map(function (_, k) { return k; }), color: C[a], dots: true, width: a.indexOf("aurora") === 0 ? 2.2 : 1.5 }); });
+  lineChart($("c4-sum"), 260, { x0: -0.2, x1: inits.length - 0.8, y0: 0, y1: 1.15, yt: [0, .25, .5, .75, 1], yf: function (v) { return pct(v); }, xt: inits.map(function (_, k) { return k; }), xf: function (k) { return inits[k] + "×"; }, ylab: "final utilization", series: s2, marker: ii });
+  var spread = function (a) { var u = runs[a].map(function (r) { return r.util; }); return Math.max.apply(null, u) - Math.min.apply(null, u); };
+  var hand = Math.max.apply(null, CLASSIC.map(spread)), aur = AUR.map(function (a) { return name(a) + " <span class='num'>" + fmt(spread(a), 2) + "</span>"; }).join(", ");
+  var notes = li("This link is " + L.bw + " pkt/s with a " + (L.delay * 1000) + " ms one-way delay, <strong>" + (L.inside ? "inside" : "outside") + "</strong> Aurora's training range (100–500 pkt/s, 50–500 ms).") +
+    li("Spread of final utilization across the six starts: hand-designed at most <span class='num'>" + fmt(hand, 3) + "</span>; " + aur + ".");
+  var lows = AUR.map(function (a) { return runs[a][0].util; });
+  if (L.inside && Math.min.apply(null, lows) < .5) notes += li("Started at 0.1× capacity, Aurora ends at <span class='num'>" + lows.map(pct).join(" / ") + "</span> utilization and stays there, on a link it was trained for.");
+  if (!L.inside && L.bw < 100) notes += li("Here Aurora does converge — to the same wrong point (" + pct(runs[AUR[0]][0].util) + ") from every start.");
+  $("c4-notes").innerHTML = notes;
+}
+
+function draw5() {
+  var lv = D.loss.levels, s = [];
+  S.c5.show.forEach(function (a) { s.push({ v: D.loss.util[a], xs: lv, color: C[a], dots: true, width: a.indexOf("aurora") === 0 ? 2.2 : 1.5 }); });
+  lineChart($("c5-loss"), 270, { x0: 0, x1: 10, y0: 0, y1: 1.1, shade: D.meta.train.loss, yt: [0, .25, .5, .75, 1], yf: pct, xt: [0, 2, 4, 6, 8, 10], xf: function (v) { return v + "%"; }, ylab: "utilization", series: s });
+  $("c5-losscap").textContent = "Utilization against random (non-congestion) loss, mean of " + D.loss.seeds + " runs. Shaded: loss rates seen in Aurora's training.";
+  var lte = D.lte;
+  if (lte) {
+    var T = lte.bw.length * lte.dt, mxb = Math.max.apply(null, lte.bw), s3 = [{ v: smooth(lte.bw, 4), dt: lte.dt, color: C.muted, width: 1, dash: [4, 3] }];
+    S.c5.show.forEach(function (a) { s3.push({ v: lte.runs[a].thr, dt: lte.dt, color: C[a], width: a.indexOf("aurora") === 0 ? 2 : 1.4, alpha: .9 }); });
+    lineChart($("c5-lte"), 270, { x0: 0, x1: T, y0: 0, y1: mxb * 1.05, yt: [0, Math.round(mxb / 2 / 100) * 100, Math.round(mxb / 100) * 100], xt: [0, 60, 120], xf: function (v) { return v + " s"; }, ylab: "pkt/s", series: s3 });
+    $("c5-ltecap").textContent = lte.name + ". Dashed: available capacity. Utilization (mean of 3 runs): " + S.c5.show.map(function (a) { return name(a) + " " + pct(lte.runs[a].util); }).join(", ") + ".";
+  }
+  var at = function (a, p) { return D.loss.util[a][lv.indexOf(p)]; };
+  var notes = li("At 1 % random loss CUBIC drops to <span class='num'>" + pct(at("cubic", 1)) + "</span> utilization, as the Mathis formula predicts; Aurora holds <span class='num'>" + AUR.map(function (a) { return pct(at(a, 1)); }).join(" / ") + "</span>.");
+  notes += li("Aurora's ceiling here is about <span class='num'>" + pct(at(AUR[0], 0)) + "</span>, not 100 %, even with no loss at all: the same under-use as in chapter 4.");
+  if (lte) notes += li("On the LTE trace, rescaled into Aurora's training range, the hand-designed controllers track the changing capacity; Aurora reaches <span class='num'>" + AUR.map(function (a) { return pct(lte.runs[a].util); }).join(" / ") + "</span>.");
+  $("c5-notes").innerHTML = notes;
+}
+
+function draw6() {
+  var items = [
+    { href: REPORT_URL, t: "Final report", s: REPORT_URL ? "Written report with all tables, figures and references" : "Link added after submission" },
+    { href: REPO_URL, t: "Source code on GitHub", s: "Simulator, algorithms, training, experiments, tests and CI" },
+    { href: REPO_URL + "#6-results", t: "Results in the README", s: "Every number on this page, with the setup behind it" }];
+  $("links").innerHTML = items.map(function (x) {
+    return '<a href="' + (x.href || "#") + '"' + (x.href ? ' target="_blank" rel="noopener"' : ' class="disabled" aria-disabled="true"') + "><strong>" + x.t + "</strong><small>" + x.s + "</small></a>";
+  }).join("");
+}
+
+var DRAW = { 1: draw1, 2: draw2, 3: draw3, 4: draw4, 5: draw5, 6: draw6 };
+function controls() {
+  chips($("c1-algo"), ["cubic", "vegas", "bbr"].map(function (a) { return { v: a, label: name(a) }; }), S.c1.algo, function (v) { S.c1.algo = v; S.c1.i = 0; S.c1.playing = true; $("c1-play").textContent = "Pause"; controls(); draw1(); }, { dot: true });
+  chips($("c2-algo"), CLASSIC.map(function (a) { return { v: a, label: name(a) }; }), S.c2.algo, function (v) { S.c2.algo = v; S.c2.t = 0; controls(); }, { dot: true });
+  chips($("c2-start"), D.phase.starts.map(function (s, i) { return { v: i, label: startLabel(s) }; }), S.c2.start, function (v) { S.c2.start = v; S.c2.t = 0; controls(); });
+  chips($("c3-seed"), AUR.map(function (a) { return { v: a, label: name(a) }; }), S.c3.seed, function (v) { S.c3.seed = v; S.c3.t = 0; controls(); }, { dot: true });
+  chips($("c3-start"), D.phase.starts.map(function (s, i) { return { v: i, label: startLabel(s) }; }), S.c3.start, function (v) { S.c3.start = v; S.c3.t = 0; controls(); });
+  chips($("c4-link"), D.conv.links.map(function (l, i) { return { v: i, label: l.bw + " pkt/s · " + (l.delay * 1000) + " ms", tag: l.inside ? "in range" : "outside", tagIn: l.inside }; }), S.c4.link, function (v) { S.c4.link = v; controls(); draw4(); });
+  chips($("c4-algos"), ALGOS.map(function (a) { return { v: a, label: name(a) }; }), S.c4.show, function (v) { toggle(S.c4.show, v); controls(); draw4(); }, { dot: true, multi: true });
+  chips($("c5-algos"), ALGOS.map(function (a) { return { v: a, label: name(a) }; }), S.c5.show, function (v) { toggle(S.c5.show, v); controls(); draw5(); }, { dot: true, multi: true });
+}
+function toggle(arr, v) { var k = arr.indexOf(v); if (k >= 0) { if (arr.length > 1) arr.splice(k, 1); } else arr.push(v); arr.sort(function (a, b) { return ALGOS.indexOf(a) - ALGOS.indexOf(b); }); }
+
+function show(n) {
+  n = Math.max(1, Math.min(6, n)); S.ch = n;
+  document.querySelectorAll("section.chapter").forEach(function (s) { s.hidden = +s.dataset.ch !== n; });
+  document.querySelectorAll("#toc a").forEach(function (a) { a.setAttribute("aria-current", +a.dataset.ch === n ? "true" : "false"); });
+  var secs = document.querySelectorAll("section.chapter"), p = $("pager"), prev = secs[n - 2], next = secs[n];
+  p.innerHTML = (prev ? '<button type="button" class="prev"><small>Previous</small>' + prev.dataset.title + "</button>" : "") + (next ? '<button type="button" class="next"><small>Next</small>' + next.dataset.title + "</button>" : "");
+  if (prev) p.querySelector(".prev").onclick = function () { go(n - 1); };
+  if (next) p.querySelector(".next").onclick = function () { go(n + 1); };
+  if (n === 2) S.c2.t = 0; if (n === 3) S.c3.t = 0; if (n === 1) { S.c1.i = 0; S.c1.playing = true; $("c1-play").textContent = "Pause"; }
+  DRAW[n]();
+  window.scrollTo(0, 0);
+}
+function go(n) { if (location.hash !== "#" + n) location.hash = "#" + n; else show(n); }
+function fromHash() { var n = parseInt((location.hash || "#1").slice(1), 10); show(isNaN(n) ? 1 : n); }
+
+function tick(ts) {
+  var dts = Math.min((ts - last) / 1000, .1); last = ts;
+  if (S.ch === 1 && S.c1.playing) { var N = D.single.runs[S.c1.algo].thr.length; S.c1.i += dts * 2 / D.single.dt; if (S.c1.i >= N - 1) { S.c1.i = N - 1; S.c1.playing = false; $("c1-play").textContent = "Replay"; } draw1(); }
+  if (S.ch === 2 && S.c2.t < ANIM) { S.c2.t += dts; draw2(); }
+  if (S.ch === 3 && S.c3.t < ANIM) { S.c3.t += dts; draw3(); }
+  requestAnimationFrame(tick);
+}
+
+// ---- boot ----------------------------------------------------------------------------
+tokens();
+$("toc").innerHTML = Array.prototype.map.call(document.querySelectorAll("section.chapter"), function (s) {
+  return '<li><a href="#' + s.dataset.ch + '" data-ch="' + s.dataset.ch + '"><span class="n">0' + s.dataset.ch + '</span><span class="t">' + s.dataset.title + "</span></a></li>";
+}).join("");
+$("gen").textContent = "Data generated " + D.meta.generated + " with " + AUR.length + " Aurora models";
+controls();
+$("c1-play").addEventListener("click", function () { var N = D.single.runs[S.c1.algo].thr.length; if (S.c1.i >= N - 1) S.c1.i = 0; S.c1.playing = !S.c1.playing || S.c1.i === 0; this.textContent = S.c1.playing ? "Pause" : "Play"; });
+$("c1-scrub").addEventListener("input", function (e) { S.c1.i = +e.target.value; S.c1.playing = false; $("c1-play").textContent = "Play"; draw1(); });
+$("c2-play").addEventListener("click", function () { S.c2.t = 0; });
+$("c3-play").addEventListener("click", function () { S.c3.t = 0; });
+$("c4-init").addEventListener("input", function (e) { S.c4.init = +e.target.value; draw4(); });
+document.addEventListener("keydown", function (e) {
+  if (e.target.closest && e.target.closest("input,select,textarea")) return;
+  if (e.key === "ArrowRight") go(S.ch + 1); if (e.key === "ArrowLeft") go(S.ch - 1);
+});
+addEventListener("hashchange", fromHash);
+addEventListener("resize", function () { DRAW[S.ch](); });
+var rerender = function () { tokens(); controls(); DRAW[S.ch](); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", rerender);
+new MutationObserver(rerender).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) ANIM = 0.001;
+fromHash();
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { DRAW[S.ch](); });
+requestAnimationFrame(function (t) { last = t; tick(t); });
 })();
 </script>
 </body>

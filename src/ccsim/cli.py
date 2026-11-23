@@ -45,9 +45,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     f.add_argument("--out", default="figures")
     f.add_argument("--models", default="models")
 
-    d = sub.add_parser("demo", help="export demo/data.js")
-    d.add_argument("--policy", default="models/aurora_s0_policy.json")
+    d = sub.add_parser("demo", help="export demo/data.js for the guided demo page")
     d.add_argument("--out", default="demo/data.js")
+    d.add_argument("--models", default="models", help="Aurora policies: <models>/aurora_s*_policy.json")
+    d.add_argument("--traces", default="traces")
+    d.add_argument("--procs", type=int, default=2)
+    d.add_argument("--policy", default=None, help=argparse.SUPPRESS)
 
     s = sub.add_parser("sim", help="one ad-hoc simulation, prints a JSON summary")
     s.add_argument("--cc", nargs="+", default=["cubic"], help="one or more of reno cubic vegas bbr bbr1 aurora")
@@ -90,7 +93,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if a.cmd == "demo":
         from .demo_export import export_demo
 
-        print(export_demo(a.policy, a.out))
+        print(export_demo(a.out, a.models, a.traces, a.procs, a.policy))
         return 0
     if a.cmd == "sim":
         from .scenarios import run

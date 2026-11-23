@@ -50,8 +50,8 @@ quick:           ## quick version of all experiments (about one minute)
 figures:         ## figures + results/summary.json
 	$(BIN)ccsim figures
 
-demo:            ## regenerate demo/data.js from the seed-0 policy
-	$(BIN)ccsim demo --policy models/aurora_s0_policy.json
+demo:            ## regenerate demo/data.js from the policies in models/
+	$(BIN)ccsim demo --procs $(PROCS)
 
 all: traces validate run figures   ## everything except training (uses the policies in models/)
 
