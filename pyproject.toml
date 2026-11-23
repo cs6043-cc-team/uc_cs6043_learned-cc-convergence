@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ccsim"
+version = "0.2.0"
+description = "Single-bottleneck simulator comparing hand-designed and learned TCP congestion control (Reno, CUBIC, Vegas, BBR, Aurora)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "chenee0713" }]
+keywords = ["congestion-control", "tcp", "reinforcement-learning", "network-simulation", "aurora", "bbr", "cubic"]
+dependencies = ["numpy>=1.24", "matplotlib>=3.7", "gymnasium>=0.29"]
+
+[project.optional-dependencies]
+rl = ["torch>=2.1", "stable-baselines3>=2.2"]
+dev = ["pytest>=7", "pytest-cov>=4", "ruff>=0.4"]
+
+[project.scripts]
+ccsim = "ccsim.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: long-running checks (deselect with -m 'not slow')"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "UP006", "UP007", "UP035", "UP037", "UP045", "B008", "B905"]

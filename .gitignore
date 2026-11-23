@@ -1,0 +1,14 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+build/
+dist/
+# generated
+results/*.json
+results/*.log
+traces/*.down
+# full SB3 checkpoints are large; the numpy policies (*_policy.json) are tracked
+models/*.zip

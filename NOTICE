@@ -1,0 +1,12 @@
+Third-party work this project builds on
+=======================================
+
+Aurora / PCC-RL — https://github.com/PCCproject/PCC-RL
+  Copyright 2019 Nathan Jay and Noga Rotman. Apache License 2.0.
+  The link model in src/ccsim/network.py and Aurora's observation features,
+  action and reward in src/ccsim/senders/aurora.py and src/ccsim/env.py follow
+  that code. No source file is copied verbatim.
+
+Mahimahi LTE traces — https://github.com/ravinet/mahimahi
+  GPL-3.0. Downloaded at run time by scripts/get_traces.sh; not redistributed
+  in this repository.

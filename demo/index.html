@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Congestion Control Replay</title>
+<meta name="description" content="Replay of logged simulator runs comparing CUBIC, a simplified BBR and a learned congestion controller (Aurora).">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<style>
+/* layout: control strip on top, then a two-column bench — animation + time series left, phase plane / readouts right */
+:root{
+  --bg:#f3f5f8; --panel:#ffffff; --ink:#18212d; --muted:#5b6878; --line:#d5dbe4; --grid:#e6eaf0;
+  --cubic:#185fa5; --bbr:#0f7a5f; --aurora:#d2562b; --second:#8a94a3; --drop:#c22f2f; --range:#f6e7c8;
+  --fair:#3b7a12; --eff:#a63a3a; --focus:#185fa5;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10151c; --panel:#18202a; --ink:#e7ecf2; --muted:#9aa7b7; --line:#2c3846; --grid:#222c38;
+  --cubic:#6fb0ee; --bbr:#55cfae; --aurora:#f08a62; --second:#7d8a9b; --drop:#f07070; --range:#3a3221;
+  --fair:#8fcf5c; --eff:#e48a8a; --focus:#6fb0ee; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10151c; --panel:#18202a; --ink:#e7ecf2; --muted:#9aa7b7; --line:#2c3846; --grid:#222c38;
+  --cubic:#6fb0ee; --bbr:#55cfae; --aurora:#f08a62; --second:#7d8a9b; --drop:#f07070; --range:#3a3221;
+  --fair:#8fcf5c; --eff:#e48a8a; --focus:#6fb0ee; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--display);font-size:24px;font-weight:600;margin:0;text-wrap:balance}
+.lede{color:var(--muted);margin:2px 0 0;max-width:70ch}
+h2{font-family:var(--display);font-size:14px;font-weight:600;margin:0 0 6px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+button,select{font:inherit;color:var(--ink)}
+.tab{background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.strip{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.strip label{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.strip select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+#play{background:var(--ink);color:var(--bg);border:0;border-radius:6px;padding:7px 16px;cursor:pointer;min-width:74px}
+#scrub{flex:1 1 220px;min-width:140px}
+.val{font-family:var(--mono);font-size:13px;color:var(--ink);min-width:9ch;font-variant-numeric:tabular-nums}
+.note{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--muted)}
+.note.out{border-color:var(--aurora);color:var(--aurora)}
+.bench{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:820px){.bench{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+canvas{display:block;width:100%}
+.what{color:var(--muted);font-size:13px;margin:0}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+td{font-family:var(--mono)}
+td:first-child{font-family:var(--body);font-weight:500}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.foot{color:var(--muted);font-size:12px;margin:0}
+</style>
+</head>
+<body><div class="wrap">
+  <header>
+    <h1>Congestion control replay</h1>
+    <p class="lede">CUBIC, a simplified BBR and a learned controller (Aurora, trained with PPO) on the same simulated bottleneck. Every curve is a logged run of our packet-level simulator, replayed here.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Experiment">
+    <button class="tab" role="tab" data-mode="fair" aria-selected="true">Fairness</button>
+    <button class="tab" role="tab" data-mode="loss" aria-selected="false">Random loss</button>
+    <button class="tab" role="tab" data-mode="bw" aria-selected="false">Link rate</button>
+    <button class="tab" role="tab" data-mode="lte" aria-selected="false">LTE trace</button>
+  </div>
+
+  <div class="strip">
+    <label id="pairWrap">Flows <select id="pair"></select></label>
+    <label id="stepWrap" hidden><span id="stepName">Loss</span> <input type="range" id="step" min="0" max="5" step="1" value="0"><span class="val" id="stepVal"></span></label>
+    <span class="note" id="range" hidden></span>
+    <button id="play" type="button">Pause</button>
+    <label>Speed <select id="speed"><option value="2">2×</option><option value="6" selected>6×</option><option value="15">15×</option></select></label>
+    <input type="range" id="scrub" min="0" max="100" step="1" value="0" aria-label="Time">
+    <span class="val" id="clock">0.0 s</span>
+  </div>
+
+  <div class="bench">
+    <div class="col">
+      <div class="card"><h2>Bottleneck</h2><canvas id="road" height="120"></canvas></div>
+      <div class="card"><h2>Throughput (pkt/s, 1 s average)</h2><canvas id="chart" height="260"></canvas></div>
+    </div>
+    <div class="col">
+      <div class="card" id="phaseCard"><h2>Chiu–Jain phase plane</h2><canvas id="phase" height="300"></canvas>
+        <p class="what">Each point is (flow 1, flow 2) throughput. A fair controller drifts to where the two dashed lines cross.</p></div>
+      <div class="card"><h2 id="tblTitle">Run averages</h2><div class="tblwrap"><table id="tbl"></table></div>
+        <p class="what" id="what"></p></div>
+    </div>
+  </div>
+  <p class="foot">Link: 100 ms base RTT, drop-tail queue. Packets in the animation are drawn from logged throughput, one dot per fixed number of packets; red dots are drops. Aurora policy: seed 0, 4M PPO steps.</p>
+</div>
+<script src="data.js"></script>
+<script>
+(function(){
+const D=window.DEMO, $=id=>document.getElementById(id);
+const NAME={cubic:"CUBIC",bbr:"BBR",aurora:"Aurora"};
+const LOSS=Object.keys(D.loss), BW=Object.keys(D.bw);
+const TEXT={
+ fair:"The second flow joins at 20 s. Watch whether the pair moves toward equal shares.",
+ loss:"Loss here is random, not caused by a full queue. Loss-based controllers read it as congestion and slow down.",
+ bw:"Aurora was trained on links of 100 to 500 pkt/s. Drag the rate outside that range.",
+ lte:"Capacity follows a recorded Verizon LTE downlink trace (Mahimahi), which swings far outside the training range."};
+let S={mode:"fair",pair:2,step:0,i:0,playing:true,speed:6,last:0};
+let C={};
+function tokens(){const cs=getComputedStyle(document.documentElement);
+ ["ink","muted","line","grid","cubic","bbr","aurora","second","drop","range","fair","eff","panel"].forEach(k=>C[k]=cs.getPropertyValue("--"+k).trim());}
+function runs(){ if(S.mode==="fair")return [D.fair[S.pair]]; if(S.mode==="loss")return D.loss[LOSS[S.step]];
+ if(S.mode==="bw")return D.bw[BW[S.step]]; return D.lte;}
+function col(run,f){const n=run.flows[f]; return (S.mode==="fair"&&f===1&&run.flows[0]===n)?C.second:C[n];}
+function smooth(a,k){const o=new Array(a.length);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=k)s-=a[i-k];o[i]=s/Math.min(i+1,k);}return o;}
+function prep(){runs().forEach(r=>{ if(r._s)return; r._s=r.thr.map(a=>smooth(a,5));
+  r._cum=r.thr.map(a=>{const c=[0];for(let i=0;i<a.length;i++)c.push(c[i]+a[i]*r.dt);return c;});});}
+function fit(cv,h){const dpr=window.devicePixelRatio||1,w=cv.clientWidth;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.height=h+"px";
+ const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);return [g,w,h];}
+function txt(g,s,x,y,c,al,f){g.fillStyle=c;g.textAlign=al||"left";g.font=(f||"12px")+" Inter, system-ui, sans-serif";g.fillText(s,x,y);}
+
+function drawRoad(){
+ const R=runs(), laneH=S.mode==="fair"?104:78, [g,w,h]=fit($("road"),R.length*laneH+6);
+ const narrow=w<460, xA=narrow?64:104, xQ=xA+10, qW=34, xP=xQ+qW+8, xB=w-(narrow?62:96), L=xB-xP, i=Math.floor(S.i), secs=3.2;
+ R.forEach((r,k)=>{ const y0=k*laneH+6, nf=r.flows.length, pipeH=nf*18+10, yc=y0+laneH/2, cap=Math.max(r.cap,1);
+  const bwNow=r.bw[i]||cap, th=Math.max(4,pipeH*Math.min(1,bwNow/cap));
+  g.fillStyle=C.grid; g.fillRect(xP,yc-pipeH/2,L,pipeH);
+  g.strokeStyle=C.line; g.lineWidth=1; g.strokeRect(xP+.5,yc-th/2+.5,L-1,th-1);
+  const q=Math.min(1,(r.queue[i]||0)/r.qcap);
+  g.strokeStyle=C.muted; g.strokeRect(xQ+.5,yc-pipeH/2+.5,qW-1,pipeH-1);
+  g.fillStyle=C.muted; g.globalAlpha=.55; g.fillRect(xQ+1+(qW-2)*(1-q),yc-pipeH/2+1,(qW-2)*q,pipeH-2); g.globalAlpha=1;
+  txt(g,"queue "+(r.queue[i]||0)+"/"+r.qcap,xQ,yc+pipeH/2+14,C.muted,"left","11px");
+  const K=Math.max(cap/14,0.5), win=Math.ceil(secs/r.dt);
+  for(let f=0;f<nf;f++){ const yy=yc-pipeH/2+14+f*18, c=col(r,f), cum=r._cum[f], tNow=S.i*r.dt;
+   txt(g,NAME[r.flows[f]]+(nf>1?" "+(f+1):""),4,yy+4,c,"left","500 12px");
+   txt(g,Math.round(r._s[f][i]||0)+" pkt/s",w-4,yy+4,c,"right","12px");
+   g.fillStyle=c;
+   for(let j=Math.max(0,i-win);j<=i&&j<cum.length-1;j++){ const a=Math.floor(cum[j]/K), b=Math.floor(cum[j+1]/K);
+    for(let n=a+1;n<=b;n++){ const te=(j+(n*K-cum[j])/Math.max(cum[j+1]-cum[j],1e-9))*r.dt, x=xP+(tNow-te)/secs*L;
+     if(x>=xP&&x<=xB-3){g.beginPath();g.arc(x,yy,2.6,0,6.3);g.fill();} } }
+   g.fillStyle=C.drop;
+   for(let j=Math.max(0,i-6);j<=i;j++){ const n=Math.min(r.loss[f][j]||0,4), age=(S.i-j)/6;
+    for(let m=0;m<n;m++){g.beginPath();g.arc(xQ+6+m*7,yc+pipeH/2+18+age*14+f*3,2.4,0,6.3);g.globalAlpha=Math.max(0,1-age);g.fill();} }
+   g.globalAlpha=1; }
+  if(S.mode!=="fair"&&S.mode!=="lte") txt(g,"link "+r.cap+" pkt/s",xB,yc-pipeH/2-5,C.muted,"right","11px");
+ });
+}
+function drawChart(){
+ const R=runs(), [g,w,h]=fit($("chart"),260), m={l:46,r:12,t:10,b:26}, r0=R[0], N=r0.bw.length, T=N*r0.dt;
+ const ymax=(S.mode==="lte"?Math.max(...r0.bw):r0.cap)*1.12, X=t=>m.l+t/T*(w-m.l-m.r), Y=v=>h-m.b-Math.min(v,ymax)/ymax*(h-m.t-m.b);
+ g.lineWidth=1; g.strokeStyle=C.grid;
+ for(let k=0;k<=4;k++){const v=ymax/1.12*k/4,y=Math.round(Y(v))+.5;g.beginPath();g.moveTo(m.l,y);g.lineTo(w-m.r,y);g.stroke();txt(g,Math.round(v),m.l-6,y+4,C.muted,"right","11px");}
+ const st=T>100?40:10; for(let t=0;t<=T+.01;t+=st)txt(g,t+" s",X(t),h-8,C.muted,t+st>T?"right":t?"center":"left","11px");
+ g.strokeStyle=C.muted; g.setLineDash([4,3]); g.beginPath();
+ for(let j=0;j<N;j++){const x=X(j*r0.dt),y=Y(r0.bw[j]); j?g.lineTo(x,y):g.moveTo(x,y);} g.stroke(); g.setLineDash([]);
+ txt(g,"link capacity",w-m.r-2,Y(r0.bw[N-1])-5,C.muted,"right","11px");
+ const i=Math.floor(S.i);
+ R.forEach(r=>r.flows.forEach((n,f)=>{ const s=r._s[f], c=col(r,f);
+  [[N,.22,1],[i+1,1,1.8]].forEach(([end,al,lw])=>{g.globalAlpha=al;g.strokeStyle=c;g.lineWidth=lw;g.beginPath();
+   for(let j=0;j<end&&j<N;j++){const x=X(j*r.dt),y=Y(s[j]); j?g.lineTo(x,y):g.moveTo(x,y);} g.stroke();}); g.globalAlpha=1; }));
+ g.strokeStyle=C.ink; g.lineWidth=1; const xc=Math.round(X(S.i*r0.dt))+.5; g.beginPath(); g.moveTo(xc,m.t); g.lineTo(xc,h-m.b); g.stroke();
+}
+function drawPhase(){
+ if(S.mode!=="fair")return; const r=runs()[0], cv=$("phase"), side=Math.min(cv.clientWidth,340), [g,w,h]=fit(cv,side);
+ const m={l:42,r:12,t:10,b:30}, cap=r.cap, mx=cap*1.1, pw=Math.min(w-m.l-m.r,h-m.t-m.b), X=v=>m.l+v/mx*pw, Y=v=>m.t+pw-v/mx*pw;
+ g.strokeStyle=C.grid; g.lineWidth=1; g.strokeRect(m.l+.5,m.t+.5,pw,pw);
+ [0,cap/2,cap].forEach(v=>{txt(g,Math.round(v),X(v),m.t+pw+14,C.muted,"center","11px");txt(g,Math.round(v),m.l-5,Y(v)+4,C.muted,"right","11px");});
+ txt(g,"flow 1",m.l+pw,m.t+pw+27,C.muted,"right","11px"); txt(g,"flow 2",m.l+4,m.t+12,C.muted,"left","11px");
+ g.setLineDash([5,4]); g.strokeStyle=C.fair; g.beginPath(); g.moveTo(X(0),Y(0)); g.lineTo(X(cap),Y(cap)); g.stroke();
+ g.strokeStyle=C.eff; g.beginPath(); g.moveTo(X(0),Y(cap)); g.lineTo(X(cap),Y(0)); g.stroke(); g.setLineDash([]);
+ txt(g,"fair",X(cap)-4,Y(cap)+14,C.fair,"right","11px"); txt(g,"full link",X(cap*.78),Y(cap*.22)-6,C.eff,"left","11px");
+ const k=15, a=smooth(r.thr[0],k), b=smooth(r.thr[1],k), j0=Math.round(r.start2/r.dt)+k, i=Math.floor(S.i), c=C[r.flows[0]];
+ g.strokeStyle=c; g.lineWidth=1.3; g.globalAlpha=.8; g.beginPath();
+ for(let j=j0;j<=i;j++){const x=X(Math.min(a[j],mx)),y=Y(Math.min(b[j],mx)); j===j0?g.moveTo(x,y):g.lineTo(x,y);} g.stroke(); g.globalAlpha=1;
+ if(i>=j0){g.fillStyle=c;g.beginPath();g.arc(X(Math.min(a[i],mx)),Y(Math.min(b[i],mx)),5,0,6.3);g.fill();g.strokeStyle=C.panel;g.lineWidth=1.5;g.stroke();}
+ else txt(g,"flow 2 joins at "+r.start2+" s",m.l+pw/2,m.t+pw/2,C.muted,"center","12px");
+}
+function table(){
+ const R=runs(); let h="<tr><th>Flow</th><th>pkt/s</th><th>RTT ms</th><th>loss %</th></tr>";
+ R.forEach(r=>r.flows.forEach((n,f)=>{h+="<tr><td><span class='sw' style='background:"+col(r,f)+"'></span>"+NAME[n]+(r.flows.length>1?" "+(f+1):"")+"</td><td>"+r.mean_thr[f]+"</td><td>"+r.mean_rtt[f]+"</td><td>"+r.loss_pct[f].toFixed(2)+"</td></tr>";}));
+ if(S.mode==="fair")h+="<tr><td>Jain index</td><td colspan='3'>"+R[0].jain.toFixed(3)+"</td></tr>";
+ $("tbl").innerHTML=h; $("what").textContent=TEXT[S.mode];
+ $("tblTitle").textContent=S.mode==="fair"?"Averages over the second half":"Averages after warm-up";
+}
+function controls(){
+ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.mode===S.mode));
+ $("pairWrap").hidden=S.mode!=="fair"; $("phaseCard").hidden=S.mode!=="fair";
+ const st=S.mode==="loss"||S.mode==="bw"; $("stepWrap").hidden=!st; $("range").hidden=!st;
+ if(st){ const keys=S.mode==="loss"?LOSS:BW; $("step").max=keys.length-1; $("step").value=S.step;
+  $("stepName").textContent=S.mode==="loss"?"Random loss":"Link rate";
+  const v=+keys[S.step]; $("stepVal").textContent=S.mode==="loss"?v+" %":v+" pkt/s";
+  const tr=D.train[S.mode], inside=v>=tr[0]&&v<=tr[1];
+  $("range").textContent=inside?"inside training range":"outside training range"; $("range").className="note"+(inside?"":" out"); }
+ const N=runs()[0].bw.length; $("scrub").max=N-1;
+}
+function draw(){ $("scrub").value=Math.floor(S.i); $("clock").textContent=(S.i*runs()[0].dt).toFixed(1)+" s"; drawRoad(); drawChart(); drawPhase(); }
+function reset(keepTime){ prep(); controls(); table(); const N=runs()[0].bw.length; if(!keepTime||S.i>=N)S.i=0; draw(); }
+function tick(ts){ if(S.playing){ const r=runs()[0], N=r.bw.length, dts=Math.min((ts-S.last)/1000,.1); S.i+=dts*S.speed/r.dt; if(S.i>=N-1){S.i=N-1;S.playing=false;$("play").textContent="Replay";} draw(); }
+ S.last=ts; requestAnimationFrame(tick); }
+D.fair.forEach((r,k)=>{const o=document.createElement("option");o.value=k;o.textContent=NAME[r.flows[0]]+" then "+NAME[r.flows[1]];$("pair").appendChild(o);});
+$("pair").value=S.pair;
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{S.mode=b.dataset.mode;S.step=S.mode==="loss"?0:S.mode==="bw"?3:0;S.playing=true;$("play").textContent="Pause";reset();}));
+$("pair").addEventListener("change",e=>{S.pair=+e.target.value;S.playing=true;$("play").textContent="Pause";reset();});
+$("step").addEventListener("input",e=>{S.step=+e.target.value;reset(true);});
+$("speed").addEventListener("change",e=>S.speed=+e.target.value);
+$("scrub").addEventListener("input",e=>{S.i=+e.target.value;draw();});
+$("play").addEventListener("click",()=>{const N=runs()[0].bw.length; if(S.i>=N-1)S.i=0; S.playing=!S.playing||S.i===0; $("play").textContent=S.playing?"Pause":"Play";});
+addEventListener("resize",draw);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{tokens();table();draw();});
+new MutationObserver(()=>{tokens();table();draw();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+if(matchMedia("(prefers-reduced-motion: reduce)").matches){S.playing=false;$("play").textContent="Play";S.i=runs()[0].bw.length-1;}
+tokens(); reset(true); (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(draw); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

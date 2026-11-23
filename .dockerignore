@@ -1,0 +1,7 @@
+.git
+.venv
+results
+figures
+traces/*.down
+**/__pycache__
+*.zip
