@@ -13,19 +13,19 @@
 :root{
   --bg:#f4f5f2; --panel:#ffffff; --ink:#1c2321; --muted:#5d6764; --faint:#8b9491; --line:#dadfdb; --grid:#e9ece9;
   --accent:#1f5f5b; --accent-soft:#e1eeec; --range:#f3ead6;
-  --reno:#7c8580; --cubic:#1f5fa8; --vegas:#7a5cc7; --bbr:#14805e; --aurora_s0:#d4572a; --aurora_s1:#9a3460;
+  --reno:#7c8580; --cubic:#1f5fa8; --vegas:#7a5cc7; --bbr:#14805e; --bbr3:#14805e; --aurora_s0:#d4572a; --aurora_s1:#9a3460;
   --fair:#3f7d1c; --eff:#a8402f;
   --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#121615; --panel:#1a201f; --ink:#e6ebe9; --muted:#9aa5a1; --faint:#6f7a76; --line:#2b3432; --grid:#232b29;
   --accent:#7cc4bc; --accent-soft:#1f2f2d; --range:#33301f;
-  --reno:#a4ada9; --cubic:#6aa7ec; --vegas:#a891f0; --bbr:#4cc79a; --aurora_s0:#f08a5d; --aurora_s1:#e07aa6;
+  --reno:#a4ada9; --cubic:#6aa7ec; --vegas:#a891f0; --bbr:#4cc79a; --bbr3:#4cc79a; --aurora_s0:#f08a5d; --aurora_s1:#e07aa6;
   --fair:#8fcf5c; --eff:#ee8a78; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#121615; --panel:#1a201f; --ink:#e6ebe9; --muted:#9aa5a1; --faint:#6f7a76; --line:#2b3432; --grid:#232b29;
   --accent:#7cc4bc; --accent-soft:#1f2f2d; --range:#33301f;
-  --reno:#a4ada9; --cubic:#6aa7ec; --vegas:#a891f0; --bbr:#4cc79a; --aurora_s0:#f08a5d; --aurora_s1:#e07aa6;
+  --reno:#a4ada9; --cubic:#6aa7ec; --vegas:#a891f0; --bbr:#4cc79a; --bbr3:#4cc79a; --aurora_s0:#f08a5d; --aurora_s1:#e07aa6;
   --fair:#8fcf5c; --eff:#ee8a78; color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -242,7 +242,7 @@ make install &amp;&amp; source .venv/bin/activate
 make traces
 ccsim train --seed 0 &amp;&amp; ccsim train --seed 1   # optional: trained policies are included
 ccsim demo                                      # regenerates this page's data</pre>
-        <p class="caption">Simulator limits: one bottleneck, idealized loss detection, simplified BBR (v1 state machine with the v3 loss bound), Aurora retrained by us. See section 11 of the report.</p>
+        <p class="caption">Simulator limits: one bottleneck, idealized loss detection, BBRv3 per draft-ietf-ccwg-bbr-06 without ECN, Aurora retrained by us. See section 11 of the report.</p>
       </div>
     </section>
 
@@ -262,7 +262,7 @@ var D = window.DEMO, $ = function (id) { return document.getElementById(id); };
 var ALGOS = D.meta.algos;
 var AUR = ALGOS.filter(function (a) { return a.indexOf("aurora") === 0; });
 var CLASSIC = ALGOS.filter(function (a) { return a.indexOf("aurora") !== 0; });
-var NAME = { reno: "Reno", cubic: "CUBIC", vegas: "Vegas", bbr: "BBR" };
+var NAME = { reno: "Reno", cubic: "CUBIC", vegas: "Vegas", bbr: "BBR", bbr3: "BBRv3" };
 function name(a) { return NAME[a] || ("Aurora (seed " + a.split("_s")[1] + ")"); }
 var C = {};
 function tokens() {
@@ -352,7 +352,7 @@ function phasePlane(cv, run, color, cap, frac, title) {
 
 // ---- state + animation ----------------------------------------------------------
 var S = { ch: 1, c1: { algo: "cubic", i: 0, playing: true }, c2: { algo: "reno", start: 0, t: 0 },
-  c3: { seed: AUR[0], start: 0, t: 0 }, c4: { link: 1, init: 0, show: ALGOS.slice() }, c5: { show: ["cubic", "bbr"].concat(AUR) } };
+  c3: { seed: AUR[0], start: 0, t: 0 }, c4: { link: 1, init: 0, show: ALGOS.slice() }, c5: { show: ["cubic", "bbr3"].concat(AUR) } };
 var last = 0, ANIM = 3.2; // seconds for a phase-plane replay
 
 // pick the most telling Aurora example for chapter 3: equal start with the largest end imbalance, else the largest overall
@@ -400,7 +400,7 @@ function draw1() {
   var drops = run.drops.reduce(function (s, x) { return s + x; }, 0);
   var why = { cubic: "CUBIC grows until the queue overflows, backs off by 30 %, and repeats: it needs loss to find the limit.",
     vegas: "Vegas watches the RTT and stops growing once a few packets are queued, so it never fills the queue.",
-    bbr: "BBR estimates the bottleneck rate and minimum RTT and paces at that rate, keeping the queue nearly empty." }[S.c1.algo];
+    bbr3: "BBRv3 estimates the bottleneck rate and minimum RTT and paces at that rate. Every 2-3 s it probes for more bandwidth (the small bumps), then drains the queue it made." }[S.c1.algo];
   $("c1-notes").innerHTML = li(why) + li("Average queue in the second half: <span class='num'>" + fmt(mq, 1) + "</span> of " + qcap + " packets; drops over the run: <span class='num'>" + drops + "</span>.") +
     li("Utilization: <span class='num'>" + pct(run.util) + "</span>. All three find the operating point; they differ in how much queue they keep. The grey line in the chart is the queue (scaled).");
 }
@@ -483,7 +483,7 @@ function draw6() {
 
 var DRAW = { 1: draw1, 2: draw2, 3: draw3, 4: draw4, 5: draw5, 6: draw6 };
 function controls() {
-  chips($("c1-algo"), ["cubic", "vegas", "bbr"].map(function (a) { return { v: a, label: name(a) }; }), S.c1.algo, function (v) { S.c1.algo = v; S.c1.i = 0; S.c1.playing = true; $("c1-play").textContent = "Pause"; controls(); draw1(); }, { dot: true });
+  chips($("c1-algo"), ["cubic", "vegas", "bbr3"].map(function (a) { return { v: a, label: name(a) }; }), S.c1.algo, function (v) { S.c1.algo = v; S.c1.i = 0; S.c1.playing = true; $("c1-play").textContent = "Pause"; controls(); draw1(); }, { dot: true });
   chips($("c2-algo"), CLASSIC.map(function (a) { return { v: a, label: name(a) }; }), S.c2.algo, function (v) { S.c2.algo = v; S.c2.t = 0; controls(); }, { dot: true });
   chips($("c2-start"), D.phase.starts.map(function (s, i) { return { v: i, label: startLabel(s) }; }), S.c2.start, function (v) { S.c2.start = v; S.c2.t = 0; controls(); });
   chips($("c3-seed"), AUR.map(function (a) { return { v: a, label: name(a) }; }), S.c3.seed, function (v) { S.c3.seed = v; S.c3.t = 0; controls(); }, { dot: true });

@@ -14,7 +14,8 @@ STYLE: dict[str, tuple[str, str, str]] = {
     "reno": ("#888780", "^", "Reno"),
     "cubic": ("#185FA5", "o", "CUBIC"),
     "vegas": ("#7F77DD", "P", "Vegas"),
-    "bbr": ("#0F6E56", "s", "BBR (simplified)"),
+    "bbr3": ("#0F6E56", "s", "BBRv3"),
+    "bbr": ("#2E9C7A", "s", "BBR (simplified)"),
     "bbr1": ("#5DCAA5", "s", "BBR (v1 behaviour)"),
 }
 AURORA_COLORS = ["#D85A30", "#993556", "#BA7517", "#E24B4A"]

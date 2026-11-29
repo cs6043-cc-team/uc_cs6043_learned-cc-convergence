@@ -22,7 +22,7 @@ from .env import TRAIN_RANGE
 from .scenarios import run
 from .traces import load_mahimahi
 
-CLASSIC = ["reno", "cubic", "vegas", "bbr"]
+CLASSIC = ["reno", "cubic", "vegas", "bbr3"]
 PHASE_STARTS = [(0.8, 0.2), (0.6, 0.4), (0.5, 0.5), (0.3, 0.1), (0.9, 0.6)]
 CONV_LINKS = [(50, 0.05), (300, 0.05), (300, 0.25), (2000, 0.05)]
 CONV_INITS = [0.1, 0.25, 0.5, 1.0, 1.5, 2.0]
@@ -93,7 +93,7 @@ def export_demo(
     tasks: list[tuple[str, Any, dict[str, Any]]] = []
 
     # chapter 1: one flow through the bottleneck
-    for a in ("cubic", "vegas", "bbr"):
+    for a in ("cubic", "vegas", "bbr3"):
         tasks.append(
             (
                 "single",

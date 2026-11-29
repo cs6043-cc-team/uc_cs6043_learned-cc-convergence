@@ -15,7 +15,8 @@ import numpy as np
 
 from .metrics import summarize
 from .network import Link, Network
-from .senders.classic import BBR, Cubic, Reno, Vegas
+from .senders.bbr3 import BBRv3
+from .senders.classic import Cubic, Reno, Vegas
 
 BW, DELAY = 400, 0.02  # 400 pkt/s (4.8 Mbit/s), 40 ms base RTT
 BDP = BW * 2 * DELAY  # 16 packets
@@ -53,12 +54,12 @@ def vegas_queue() -> float:
 def run_validation(fig_dir: str = "figures", results_dir: str = "results", plots: bool = True) -> dict[str, Any]:
     os.makedirs(results_dir, exist_ok=True)
     out: dict[str, Any] = {"mathis": mathis_check(), "vegas_queue": vegas_queue()}
-    for cls in (Reno, Cubic, Vegas, BBR):
+    for cls in (Reno, Cubic, Vegas, BBRv3):
         out[cls.name + "_2flow_jain"] = two_flow_jain(cls)
     out["checks"] = {
         "mathis_within_20pct": all(0.8 < r < 1.2 for r in out["mathis"]["ratio"]),
         "vegas_queue_in_alpha_beta": 1.5 <= out["vegas_queue"] <= 4.5,
-        **{f"{c}_2flow_jain_ge_0.95": out[f"{c}_2flow_jain"] >= 0.95 for c in ("reno", "cubic", "vegas", "bbr")},
+        **{f"{c}_2flow_jain_ge_0.95": out[f"{c}_2flow_jain"] >= 0.95 for c in ("reno", "cubic", "vegas", "bbr3")},
     }
     with open(os.path.join(results_dir, "validate.json"), "w") as f:
         json.dump(out, f, indent=1)
@@ -79,14 +80,14 @@ def _plots(fig_dir: str, out: dict[str, Any]) -> None:
         Reno: "Reno: AIMD sawtooth (halve on loss, +1 packet per RTT)",
         Cubic: "CUBIC: concave then convex growth around W_max (x0.7 on loss)",
         Vegas: "Vegas: cwnd settles where 2-4 packets are queued (no loss needed)",
-        BBR: "Simplified BBR: pacing-gain cycling around the bottleneck rate",
+        BBRv3: "BBRv3: ProbeBW DOWN / CRUISE / REFILL / UP around the bottleneck rate",
     }
-    for a, cls in zip(ax, (Reno, Cubic, Vegas, BBR)):
+    for a, cls in zip(ax, (Reno, Cubic, Vegas, BBRv3)):
         net = Network(Link(BW, DELAY, queue=2 * BDP, rng=random.Random(1)), [cls()], log_dt=0.05)
         net.run_until(40.0)
         t = np.array(net.log["t"])
         f = net.log["flows"][0]
-        if cls is BBR:
+        if cls is BBRv3:
             a.plot(t, f["rate"], lw=1, label="pacing rate")
             a.axhline(BW, color="gray", ls="--", lw=0.8, label="link rate")
             a.set_ylabel("pkt/s")

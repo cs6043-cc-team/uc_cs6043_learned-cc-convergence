@@ -18,7 +18,7 @@ from .scenarios import run
 from .traces import load_mahimahi
 
 Job = tuple[dict[str, Any], dict[str, Any]]
-CLASSIC = ["reno", "cubic", "vegas", "bbr"]
+CLASSIC = ["reno", "cubic", "vegas", "bbr3"]
 TRACES = ["Verizon-LTE-driving", "ATT-LTE-driving", "TMobile-LTE-driving"]
 
 
