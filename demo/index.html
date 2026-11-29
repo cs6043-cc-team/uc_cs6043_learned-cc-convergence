@@ -175,7 +175,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
           <button class="btn" id="c3-play" type="button">Replay</button>
         </div>
         <div class="split" id="c3-planes"></div>
-        <p class="caption">CUBIC is the Linux default. Aurora was trained by us with PPO on links of 100–500 pkt/s; this link (300 pkt/s) is inside its training range.</p>
+        <p class="caption">CUBIC is the Linux default. Aurora (PPO, one flow) and Astraea (multi-agent, fairness in the reward) were trained by us; this link (300 pkt/s, 100 ms base RTT) is inside both training ranges. Switch the learned model above to compare them.</p>
       </div>
       <div class="notice">
         <div><h3>What to notice</h3><ul id="c3-notes"></ul></div>
@@ -228,8 +228,9 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
       <div class="eyebrow">Chapter 6 · Conclusion</div>
       <h2>Convergence is a design property, not something the reward teaches</h2>
       <ol class="takeaways">
-        <li><strong>Hand-designed controllers converge.</strong> Reno, CUBIC and BBR reach the same, fair operating point from every start; the spread of final utilization across starts is below 0.001.</li>
+        <li><strong>Hand-designed controllers converge.</strong> Reno, CUBIC and BBR reach the same, fair operating point from every start; the spread of final utilization across starts is at most 0.002.</li>
         <li><strong>Aurora does not.</strong> Its end point follows its starting point for single flows and for pairs, inside its training range as well as outside it.</li>
+        <li><strong>Fairness in the reward is not enough.</strong> Astraea, which rewards fairness, converges in conditions like its training but not from new starting points or on longer RTTs (our re-implementation; its two seeds differ widely).</li>
         <li><strong>A mechanism is necessary but not sufficient.</strong> Vegas has an explicit rule yet is unfair, because the rule depends on an accurate base-RTT estimate.</li>
         <li><strong>Learned behaviour depends on the training run.</strong> Retraining Aurora on a second machine kept the qualitative behaviour but moved individual numbers; the hand-designed results were identical.</li>
       </ol>
@@ -241,6 +242,7 @@ cd uc_cs6043_learned-cc-convergence
 make install &amp;&amp; source .venv/bin/activate
 make traces
 ccsim train --seed 0 &amp;&amp; ccsim train --seed 1   # optional: trained policies are included
+ccsim train --algo astraea --seed 0               # optional, about 20 min per seed
 ccsim demo                                      # regenerates this page's data</pre>
         <p class="caption">Simulator limits: one bottleneck, idealized loss detection, BBRv3 per draft-ietf-ccwg-bbr-06 without ECN, Aurora retrained by us. See section 11 of the report.</p>
       </div>
@@ -424,7 +426,7 @@ function draw2() {
 }
 function draw3() {
   var frac = Math.min(1, S.c3.t / ANIM), host = $("c3-planes");
-  if (!host.children.length) host.innerHTML = '<canvas id="c3-a" aria-label="CUBIC phase plane"></canvas><canvas id="c3-b" aria-label="Aurora phase plane"></canvas>';
+  if (!host.children.length) host.innerHTML = '<canvas id="c3-a" aria-label="CUBIC phase plane"></canvas><canvas id="c3-b" aria-label="Learned controller phase plane"></canvas>';
   var st = D.phase.starts[S.c3.start], rc = phaseRun("cubic", S.c3.start), ra = phaseRun(S.c3.seed, S.c3.start);
   phasePlane($("c3-a"), rc, C.cubic, D.phase.cap, frac, "CUBIC · start " + startLabel(st));
   phasePlane($("c3-b"), ra, C[S.c3.seed], D.phase.cap, frac, name(S.c3.seed) + " · start " + startLabel(st));
@@ -447,9 +449,10 @@ function draw4() {
   var s2 = [];
   S.c4.show.forEach(function (a) { s2.push({ v: runs[a].map(function (r) { return r.util; }), xs: inits.map(function (_, k) { return k; }), color: C[a], dots: true, width: learned(a) ? 2.2 : 1.5 }); });
   lineChart($("c4-sum"), 260, { x0: -0.2, x1: inits.length - 0.8, y0: 0, y1: 1.15, yt: [0, .25, .5, .75, 1], yf: function (v) { return pct(v); }, xt: inits.map(function (_, k) { return k; }), xf: function (k) { return inits[k] + "×"; }, ylab: "final utilization", series: s2, marker: ii });
+  var astIn = L.bw >= 100 && L.bw <= 500 && 2 * L.delay >= 0.01 && 2 * L.delay <= 0.14;
   var spread = function (a) { var u = runs[a].map(function (r) { return r.util; }); return Math.max.apply(null, u) - Math.min.apply(null, u); };
-  var hand = Math.max.apply(null, CLASSIC.map(spread)), aur = AUR.map(function (a) { return name(a) + " <span class='num'>" + fmt(spread(a), 2) + "</span>"; }).join(", ");
-  var notes = li("This link is " + L.bw + " pkt/s with a " + (L.delay * 1000) + " ms one-way delay, <strong>" + (L.inside ? "inside" : "outside") + "</strong> Aurora's training range (100–500 pkt/s, 50–500 ms).") +
+  var hand = Math.max.apply(null, CLASSIC.map(spread)), aur = LEARNED.map(function (a) { return name(a) + " <span class='num'>" + fmt(spread(a), 2) + "</span>"; }).join(", ");
+  var notes = li("This link is " + L.bw + " pkt/s with a " + (L.delay * 1000) + " ms one-way delay, <strong>" + (L.inside ? "inside" : "outside") + "</strong> Aurora's training range (100–500 pkt/s, 50–500 ms) and <strong>" + (astIn ? "inside" : "outside") + "</strong> Astraea's (100–500 pkt/s, base RTT 10–140 ms).") +
     li("Spread of final utilization across the six starts: hand-designed at most <span class='num'>" + fmt(hand, 3) + "</span>; " + aur + ".");
   var lows = AUR.map(function (a) { return runs[a][0].util; });
   if (L.inside && Math.min.apply(null, lows) < .5) notes += li("Started at 0.1× capacity, Aurora ends at <span class='num'>" + lows.map(pct).join(" / ") + "</span> utilization and stays there, on a link it was trained for.");
@@ -473,6 +476,7 @@ function draw5() {
   var notes = li("At 1 % random loss CUBIC drops to <span class='num'>" + pct(at("cubic", 1)) + "</span> utilization, as the Mathis formula predicts; Aurora holds <span class='num'>" + AUR.map(function (a) { return pct(at(a, 1)); }).join(" / ") + "</span>.");
   notes += li("Aurora's ceiling here is about <span class='num'>" + pct(at(AUR[0], 0)) + "</span>, not 100 %, even with no loss at all: the same under-use as in chapter 4.");
   if (lte) notes += li("On the LTE trace, rescaled into Aurora's training range, the hand-designed controllers track the changing capacity; Aurora reaches <span class='num'>" + AUR.map(function (a) { return pct(lte.runs[a].util); }).join(" / ") + "</span>.");
+  if (AST.length) notes += li("Astraea, at 1 % loss: <span class='num'>" + AST.map(function (a) { return pct(at(a, 1)); }).join(" / ") + "</span>" + (lte ? "; on the LTE trace: <span class='num'>" + AST.map(function (a) { return pct(lte.runs[a].util); }).join(" / ") + "</span>" : "") + ". Its two seeds behave very differently.");
   $("c5-notes").innerHTML = notes;
 }
 
