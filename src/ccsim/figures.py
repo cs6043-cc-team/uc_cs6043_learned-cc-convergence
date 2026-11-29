@@ -19,6 +19,7 @@ STYLE: dict[str, tuple[str, str, str]] = {
     "bbr1": ("#5DCAA5", "s", "BBR (v1 behaviour)"),
 }
 AURORA_COLORS = ["#D85A30", "#993556", "#BA7517", "#E24B4A"]
+ASTRAEA_COLORS = ["#B88A00", "#6B5A1E"]
 
 
 def style(cc: str) -> tuple[str, str, str]:
@@ -27,6 +28,9 @@ def style(cc: str) -> tuple[str, str, str]:
     if cc.startswith("aurora_s"):
         k = int(cc.split("_s")[1]) if cc.split("_s")[1].isdigit() else 0
         return AURORA_COLORS[k % len(AURORA_COLORS)], "D", f"Aurora (seed {k})"
+    if cc.startswith("astraea_s"):
+        k = int(cc.split("_s")[1]) if cc.split("_s")[1].isdigit() else 0
+        return ASTRAEA_COLORS[k % len(ASTRAEA_COLORS)], "v", f"Astraea (seed {k})"
     return "#444441", "x", cc
 
 

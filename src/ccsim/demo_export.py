@@ -35,6 +35,9 @@ def _algos(models_dir: str) -> dict[str, dict[str, Any]]:
     for p in sorted(glob.glob(os.path.join(models_dir, "aurora_s*_policy.json"))):
         lab = os.path.basename(p).replace("_policy.json", "")
         specs[lab] = {"cc": "aurora", "policy": p, "label": lab}
+    for p in sorted(glob.glob(os.path.join(models_dir, "astraea_s*_policy.json"))):
+        lab = os.path.basename(p).replace("_policy.json", "")
+        specs[lab] = {"cc": "astraea", "policy": p, "label": lab}
     return specs
 
 

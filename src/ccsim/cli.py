@@ -2,6 +2,7 @@
 
 ccsim validate                      # E0: textbook checks
 ccsim train --seed 0                # train one Aurora policy
+ccsim train --algo astraea --seed 0 # train one Astraea policy
 ccsim run e1 e2 e3 e4 e5 [--quick]  # experiments
 ccsim figures                       # plots + results/summary.json
 ccsim demo --policy models/aurora_s0_policy.json
@@ -23,10 +24,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     v = sub.add_parser("validate", help="E0: check classic senders against textbook behaviour")
     v.add_argument("--no-plots", action="store_true")
 
-    t = sub.add_parser("train", help="train Aurora with PPO")
-    t.add_argument("--steps", type=int, default=4_000_000)
+    t = sub.add_parser("train", help="train Aurora (PPO) or Astraea (multi-agent DDPG)")
+    t.add_argument("--algo", choices=["aurora", "astraea"], default="aurora")
+    t.add_argument("--steps", type=int, default=4_000_000, help="Aurora: environment steps")
+    t.add_argument("--episodes", type=int, default=1500, help="Astraea: 30 s episodes")
     t.add_argument("--seed", type=int, default=0)
-    t.add_argument("--out", default=None, help="default: models/aurora_s<seed>")
+    t.add_argument("--out", default=None, help="default: models/<algo>_s<seed>")
     t.add_argument("--envs", type=int, default=8)
     t.add_argument("--lr", type=float, default=1e-3)
     t.add_argument("--ent", type=float, default=0.01)
@@ -53,7 +56,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     d.add_argument("--policy", default=None, help=argparse.SUPPRESS)
 
     s = sub.add_parser("sim", help="one ad-hoc simulation, prints a JSON summary")
-    s.add_argument("--cc", nargs="+", default=["cubic"], help="one or more of reno cubic vegas bbr bbr1 aurora")
+    s.add_argument("--cc", nargs="+", default=["cubic"], help="one or more of reno cubic vegas bbr bbr1 bbr3 aurora")
     s.add_argument("--policy", default="models/aurora_s0_policy.json")
     s.add_argument("--bw", type=float, default=300.0, help="pkt/s")
     s.add_argument("--delay", type=float, default=0.05, help="one-way, s")
@@ -71,6 +74,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         out = run_validation(plots=not a.no_plots)
         print(json.dumps(out["checks"], indent=1))
         return 0 if all(out["checks"].values()) else 1
+    if a.cmd == "train" and a.algo == "astraea":
+        from .astraea_train import train as train_astraea
+
+        print(train_astraea(a.episodes, a.out or f"models/astraea_s{a.seed}", a.seed))
+        return 0
     if a.cmd == "train":
         from .train import train
 

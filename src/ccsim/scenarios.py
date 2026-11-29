@@ -2,11 +2,11 @@
 
 A flow spec is a dict::
 
-    {"cc": "reno" | "cubic" | "vegas" | "bbr" | "bbr1" | "bbr3" | "aurora",
+    {"cc": "reno" | "cubic" | "vegas" | "bbr" | "bbr1" | "bbr3" | "aurora" | "astraea",
      "start": 0.0,          # start time, s
      "extra_delay": 0.0,    # extra RTT for this flow only, s
      "init": 1.0,           # optional: initial rate as a fraction of link rate
-     "policy": "path.json"} # aurora only
+     "policy": "path.json"} # aurora and astraea only
 """
 
 from __future__ import annotations
@@ -16,12 +16,13 @@ from typing import Any, Optional, Sequence
 
 from .metrics import summarize
 from .network import Flow, Link, Network
+from .senders.astraea import Astraea, ReluTanhPolicy
 from .senders.aurora import Aurora, MLPPolicy
 from .senders.bbr3 import BBRv3
 from .senders.classic import BBR, Cubic, Reno, Vegas
 
 WINDOW_CC = {"reno": Reno, "cubic": Cubic, "vegas": Vegas}
-_policy_cache: dict[str, MLPPolicy] = {}
+_policy_cache: dict[str, Any] = {}
 
 
 def make_flow(spec: dict[str, Any], link_bw: float, base_rtt: float, rng: random.Random) -> Flow:
@@ -40,6 +41,15 @@ def make_flow(spec: dict[str, Any], link_bw: float, base_rtt: float, rng: random
         return f
     if cc == "bbr3":
         return BBRv3(init_rate=init * link_bw if init is not None else 100.0, **kw)
+    if cc == "astraea":
+        path = spec["policy"]
+        if path not in _policy_cache:
+            _policy_cache[path] = ReluTanhPolicy.load(path)
+        if init is not None:
+            kw["init_cwnd"] = max(init * link_bw * (base_rtt + kw["extra_delay"]), 2.0)
+        f = Astraea(policy=_policy_cache[path], **kw)
+        f.name = spec.get("label", "astraea")
+        return f
     if cc == "aurora":
         path = spec["policy"]
         if path not in _policy_cache:

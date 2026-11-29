@@ -24,11 +24,15 @@ TRACES = ["Verizon-LTE-driving", "ATT-LTE-driving", "TMobile-LTE-driving"]
 
 def controllers(models_dir: str = "models", extra: tuple[str, ...] = ()) -> list[tuple[str, dict[str, Any]]]:
     """[(label, flow spec)] for every controller under test. Aurora policies are
-    picked up from ``models/aurora_s*_policy.json``."""
+    picked up from ``models/aurora_s*_policy.json``, Astraea policies from
+    ``models/astraea_s*_policy.json``."""
     out = [(c, {"cc": c}) for c in CLASSIC + list(extra)]
     for p in sorted(glob.glob(os.path.join(models_dir, "aurora_s*_policy.json"))):
         label = os.path.basename(p).replace("_policy.json", "")
         out.append((label, {"cc": "aurora", "policy": p, "label": label}))
+    for p in sorted(glob.glob(os.path.join(models_dir, "astraea_s*_policy.json"))):
+        label = os.path.basename(p).replace("_policy.json", "")
+        out.append((label, {"cc": "astraea", "policy": p, "label": label}))
     return out
 
 
