@@ -9,7 +9,7 @@
 CS 6043 Computer Networking (Fall 2026), University of Cincinnati — term project, programming track
 Team: Yu-Wen Chen, Yu-Chih Chen · Final report and presentation: **2026-12-06**
 
-[中文版 README](README.zh-TW.md) · [Live demo](https://cs6043-cc-team.github.io/uc_cs6043_learned-cc-convergence/)
+[Live demo](https://cs6043-cc-team.github.io/uc_cs6043_learned-cc-convergence/) · [Setup guide](docs/SETUP.md)
 
 A packet-level network simulator, five congestion control algorithms (one of them learned with
 reinforcement learning), and a set of experiments asking one question: **does a learned congestion
@@ -292,7 +292,7 @@ machines) show the same behaviour, but the authors' original model may differ.
 ## 7. Quick start (Ubuntu)
 
 Requires Python 3.10+. Everything runs on a CPU; the policy network is a 32-16 MLP.
-A step-by-step setup guide in Traditional Chinese, from a fresh Ubuntu machine to GitHub Pages, is in [docs/SETUP.zh-TW.md](docs/SETUP.zh-TW.md).
+A step-by-step setup guide, from a fresh Ubuntu machine to GitHub Pages, is in [docs/SETUP.md](docs/SETUP.md).
 
 ```bash
 git clone https://github.com/cs6043-cc-team/uc_cs6043_learned-cc-convergence.git
