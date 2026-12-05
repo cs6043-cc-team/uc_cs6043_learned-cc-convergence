@@ -139,7 +139,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
       </div>
       <div class="notice">
         <div><h3>What to notice</h3><ul id="c1-notes"></ul></div>
-        <div><h3>In the report</h3><p>Section 2 (Background) and E0 (Validation): each algorithm reproduces its textbook behaviour before any comparison.</p></div>
+        <div><h3>In the report</h3><p>Section 2 (Background) and Section 4.1 (E0 Validation): each algorithm reproduces its textbook behaviour before any comparison.</p></div>
       </div>
     </section>
 
@@ -159,7 +159,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
       </div>
       <div class="notice">
         <div><h3>What to notice</h3><ul id="c2-notes"></ul></div>
-        <div><h3>In the report</h3><p>Section 6, E5 (Chiu–Jain phase plane) and section 2.2 for the AIMD argument.</p></div>
+        <div><h3>In the report</h3><p>Section 4.3 (E5, Chiu–Jain phase plane) and Section 2.2 for the AIMD argument.</p></div>
       </div>
     </section>
 
@@ -179,7 +179,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
       </div>
       <div class="notice">
         <div><h3>What to notice</h3><ul id="c3-notes"></ul></div>
-        <div><h3>In the report</h3><p>Section 6, E5 and E4 (Jain's index with 2 and 4 flows), and the Discussion: "fail to generalize" is better described as "fail to converge".</p></div>
+        <div><h3>In the report</h3><p>Sections 4.3 (E5), 4.4 (Astraea) and 4.5 (E4, Jain's index with 2 and 4 flows), and Section 5.1: "fail to generalize" is better described as "fail to converge".</p></div>
       </div>
     </section>
 
@@ -201,7 +201,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
       </div>
       <div class="notice">
         <div><h3>What to notice</h3><ul id="c4-notes"></ul></div>
-        <div><h3>In the report</h3><p>Section 6, E1 (Find) and E2 (Stay): the same under-use shows up in link-rate sweeps from 100 to 300 pkt/s.</p></div>
+        <div><h3>In the report</h3><p>Section 4.2 (E1 Find): the spread of final utilization across starts is at most 0.002 for the hand-designed algorithms and up to 0.98 for Aurora.</p></div>
       </div>
     </section>
 
@@ -219,7 +219,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
       </div>
       <div class="notice">
         <div><h3>What to notice</h3><ul id="c5-notes"></ul></div>
-        <div><h3>In the report</h3><p>Section 6, E3 (Random loss) and E2 (real LTE traces). Prior work [Mazilu et al.] reports the same loss tolerance for learned controllers.</p></div>
+        <div><h3>In the report</h3><p>Section 4.6 (E2 real LTE traces and E3 random loss). Prior work (Mazilu et al., arXiv:2510.25105) reports the same loss tolerance for learned controllers.</p></div>
       </div>
     </section>
 
@@ -228,7 +228,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
       <div class="eyebrow">Chapter 6 · Conclusion</div>
       <h2>Convergence is a design property, not something the reward teaches</h2>
       <ol class="takeaways">
-        <li><strong>Hand-designed controllers converge.</strong> Reno, CUBIC and BBR reach the same, fair operating point from every start; the spread of final utilization across starts is at most 0.002.</li>
+        <li><strong>Hand-designed controllers converge.</strong> Reno, CUBIC and BBRv3 reach the same, fair operating point from every start; the spread of final utilization across starts is at most 0.002.</li>
         <li><strong>Aurora does not.</strong> Its end point follows its starting point for single flows and for pairs, inside its training range as well as outside it.</li>
         <li><strong>Fairness in the reward is not enough.</strong> Astraea, which rewards fairness, converges in conditions like its training but not from new starting points or on longer RTTs (our re-implementation; its two seeds differ widely).</li>
         <li><strong>A mechanism is necessary but not sufficient.</strong> Vegas has an explicit rule yet is unfair, because the rule depends on an accurate base-RTT estimate.</li>
@@ -244,7 +244,7 @@ make traces
 ccsim train --seed 0 &amp;&amp; ccsim train --seed 1   # optional: trained policies are included
 ccsim train --algo astraea --seed 0               # optional, about 20 min per seed
 ccsim demo                                      # regenerates this page's data</pre>
-        <p class="caption">Simulator limits: one bottleneck, idealized loss detection, BBRv3 per draft-ietf-ccwg-bbr-06 without ECN, Aurora retrained by us. See section 11 of the report.</p>
+        <p class="caption">Simulator limits: one bottleneck, idealized loss detection, BBRv3 per draft-ietf-ccwg-bbr-06 without ECN, Aurora and Astraea trained by us (Astraea is a scaled re-implementation). See Section 5.3 of the report.</p>
       </div>
     </section>
 
