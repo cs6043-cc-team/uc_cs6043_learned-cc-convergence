@@ -103,13 +103,13 @@ each group, plus learned controllers that differ in **where convergence is suppo
 
 | Algorithm | Year | Family | Signal | Convergence mechanism | Why it represents the field | Status |
 |---|---|---|---|---|---|---|
-| **Reno** [1] | 1990 | Loss-based | Packet loss | AIMD, proven [6] | Theoretical reference | ✅ |
-| **CUBIC** [2] | 2008 | Loss-based | Packet loss | Multiplicative decrease (×0.7) | Default in Linux, Windows, macOS | ✅ |
-| **Vegas** [3] | 1995 | Delay-based | RTT increase | Keeps α–β packets queued per flow | Original delay-based design | ✅ |
-| **BBR** [4] | 2016 / v3 2023 | Model-based | Estimated bandwidth + min RTT | Periodic probing and draining | Current hand-designed alternative | ✅ simplified · 🔧 BBRv3 |
-| **Aurora** [5] | 2019 | Learned, single-agent RL | Latency and send/receive statistics | None; reward covers only its own flow | First deep-RL controller; baseline for later learned work | ✅ |
-| **Astraea** [10] | 2024 | Learned, multi-agent RL | Local observations | Fairness and stability **in the reward** | Fixes fairness at the reward level | 🔧 planned |
-| **Jury** [11] | 2025 | Learned + fixed rule | Latency and loss | Model outputs a range; a **fixed rule** backs off large flows | Fixes fairness at the structure level | 🔧 planned |
+| **Reno** [1] | 1990 | Loss-based | Packet loss | AIMD, proven [6] | Theoretical reference | Implemented |
+| **CUBIC** [2] | 2008 | Loss-based | Packet loss | Multiplicative decrease (×0.7) | Default in Linux, Windows, macOS | Implemented |
+| **Vegas** [3] | 1995 | Delay-based | RTT increase | Keeps α–β packets queued per flow | Original delay-based design | Implemented |
+| **BBR** [4] | 2016 / v3 2023 | Model-based | Estimated bandwidth + min RTT | Periodic probing and draining | Current hand-designed alternative | Implemented (BBRv3, IETF draft, no ECN) |
+| **Aurora** [5] | 2019 | Learned, single-agent RL | Latency and send/receive statistics | None; reward covers only its own flow | First deep-RL controller; baseline for later learned work | Implemented |
+| **Astraea** [10] | 2024 | Learned, multi-agent RL | Local observations | Fairness and stability **in the reward** | Fixes fairness at the reward level | Implemented (our re-implementation) |
+| **Jury** [11] | 2025 | Learned + fixed rule | Latency and loss | Model outputs a range; a **fixed rule** backs off large flows | Fixes fairness at the structure level | Future work |
 
 This set separates two questions — *is it learned?* and *does it have an explicit convergence mechanism?*
 
@@ -164,7 +164,7 @@ full table in `results/summary.json`). "Aurora" gives the range over the two tra
 
 | Check | Result |
 |---|---|
-| Reno cwnd: AIMD sawtooth halving at BDP + queue; CUBIC: concave/convex growth around W_max | ✅ [`figures/validate_windows.png`](figures/validate_windows.png) |
+| Reno cwnd: AIMD sawtooth halving at BDP + queue; CUBIC: concave/convex growth around W_max | Reproduced: [`figures/validate_windows.png`](figures/validate_windows.png) |
 | Reno throughput under random loss vs. the Mathis formula [17] | within 5–11 % for p = 0.2–5 % |
 | Vegas keeps α–β packets queued | 4.0 packets (α = 2, β = 4) |
 | Two flows of each classic algorithm, second starts 20 s later | Jain's index: Reno 1.000, CUBIC 0.983, Vegas 0.977, BBR 0.997 |
@@ -375,12 +375,12 @@ scripts/get_traces.sh trace download
 
 | Dates | Work | Status |
 |---|---|---|
-| Nov 16–21 | Simulator, Reno, CUBIC, simplified BBR, Aurora; first experiments; demo | ✅ |
-| Nov 22 | Repository rebuilt as an installable package with tests and CI; Vegas; E1 convergence experiment; E4 RTT test without the start-order confound; results for five algorithms | ✅ |
-| Nov 23–25 | BBRv3 per the IETF draft (no ECN) | 🔧 |
-| Nov 24–29 | Astraea (port and train); Jury (implement from the paper and train) | 🔧 |
-| Nov 30–Dec 2 | Rerun E0–E5 with all algorithms; update figures and demo | 🔧 |
-| Dec 2–5 | Final report and slides (English) | 🔧 |
+| Nov 16–21 | Simulator, Reno, CUBIC, simplified BBR, Aurora; first experiments; demo | Done |
+| Nov 22 | Repository rebuilt as an installable package with tests and CI; Vegas; E1 convergence experiment; E4 RTT test without the start-order confound; results for five algorithms | Done |
+| Nov 23–25 | BBRv3 per the IETF draft (no ECN) | Done |
+| Nov 24–29 | Astraea (port and train); Jury (implement from the paper and train) | Astraea done; Jury moved to future work |
+| Nov 30–Dec 2 | Rerun E0–E5 with all algorithms; update figures and demo | Done |
+| Dec 2–5 | Final report and slides (English) | In progress |
 | Dec 6 | Submission and presentation | |
 
 If Astraea or Jury cannot be finished, it becomes future work and the conclusions are limited to

@@ -77,13 +77,13 @@ TCP congestion control 依「對哪種訊號反應」分類。每一類各選代
 
 | 演算法 | 年份 | 類別 | 訊號 | 收斂機制 | 代表性 | 狀態 |
 |---|---|---|---|---|---|---|
-| **Reno** [1] | 1990 | Loss-based | Packet loss | AIMD，有數學證明 [6] | 理論基準 | ✅ |
-| **CUBIC** [2] | 2008 | Loss-based | Packet loss | Multiplicative decrease（×0.7） | Linux、Windows、macOS 預設 | ✅ |
-| **Vegas** [3] | 1995 | Delay-based | RTT 增加量 | 每條 flow 在 queue 維持 α–β 個封包 | Delay-based 的原型 | ✅ |
-| **BBR** [4] | 2016 / v3 2023 | Model-based | 估計的 bandwidth + min RTT | 週期性 probing 和 draining | 目前的 hand-designed 替代方案 | ✅ 簡化版 · 🔧 BBRv3 |
-| **Aurora** [5] | 2019 | Learned，single-agent RL | Latency 與收送統計 | 沒有；reward 只看自己的 flow | 第一個 deep-RL controller | ✅ |
-| **Astraea** [10] | 2024 | Learned，multi-agent RL | Local observations | Fairness 和 stability **寫在 reward 裡** | 在 reward 層面修正 fairness | 🔧 規劃中 |
-| **Jury** [11] | 2025 | Learned + 固定規則 | Latency 與 loss | Model 輸出範圍，**固定規則**讓大的 flow 退讓 | 在結構層面修正 fairness | 🔧 規劃中 |
+| **Reno** [1] | 1990 | Loss-based | Packet loss | AIMD，有數學證明 [6] | 理論基準 | 已實作 |
+| **CUBIC** [2] | 2008 | Loss-based | Packet loss | Multiplicative decrease（×0.7） | Linux、Windows、macOS 預設 | 已實作 |
+| **Vegas** [3] | 1995 | Delay-based | RTT 增加量 | 每條 flow 在 queue 維持 α–β 個封包 | Delay-based 的原型 | 已實作 |
+| **BBR** [4] | 2016 / v3 2023 | Model-based | 估計的 bandwidth + min RTT | 週期性 probing 和 draining | 目前的 hand-designed 替代方案 | 已實作（BBRv3，依 IETF draft，不含 ECN） |
+| **Aurora** [5] | 2019 | Learned，single-agent RL | Latency 與收送統計 | 沒有；reward 只看自己的 flow | 第一個 deep-RL controller | 已實作 |
+| **Astraea** [10] | 2024 | Learned，multi-agent RL | Local observations | Fairness 和 stability **寫在 reward 裡** | 在 reward 層面修正 fairness | 已實作（我們的重現版本） |
+| **Jury** [11] | 2025 | Learned + 固定規則 | Latency 與 loss | Model 輸出範圍，**固定規則**讓大的 flow 退讓 | 在結構層面修正 fairness | 未來工作 |
 
 這組演算法可以把兩個問題分開：*是不是 learned？* 和 *有沒有明確的收斂機制？*
 
@@ -134,7 +134,7 @@ fairness 只存在於 reward 裡的 controllers（Aurora、Astraea）即使會�
 
 | 檢查 | 結果 |
 |---|---|
-| Reno cwnd 在 BDP + queue 處減半的 AIMD 鋸齒；CUBIC 在 W_max 附近先凹後凸 | ✅ [`figures/validate_windows.png`](figures/validate_windows.png) |
+| Reno cwnd 在 BDP + queue 處減半的 AIMD 鋸齒；CUBIC 在 W_max 附近先凹後凸 | 已重現：[`figures/validate_windows.png`](figures/validate_windows.png) |
 | Reno 在 random loss 下的 throughput 對照 Mathis 公式 [17] | p = 0.2–5 % 時誤差 5–11 % |
 | Vegas 維持 α–β 個排隊封包 | 4.0 個（α = 2、β = 4） |
 | 同演算法兩條 flows，第二條晚 20 秒開始 | Jain's index：Reno 1.000、CUBIC 0.983、Vegas 0.977、BBR 0.997 |
@@ -290,12 +290,12 @@ ccsim sim --cc cubic aurora --bw 300 --delay 0.05 --duration 120 --stagger 30
 
 | 日期 | 工作 | 狀態 |
 |---|---|---|
-| 11/16–21 | Simulator、Reno、CUBIC、簡化版 BBR、Aurora；第一輪實驗；demo | ✅ |
-| 11/22 | 重建成可安裝的套件，加上測試與 CI；Vegas；E1 收斂實驗；排除先後順序干擾的 E4 RTT 測試；五個演算法的結果 | ✅ |
-| 11/23–25 | 照 IETF draft 實作 BBRv3（不含 ECN） | 🔧 |
-| 11/24–29 | Astraea（移植與訓練）；Jury（照論文實作與訓練） | 🔧 |
-| 11/30–12/2 | 全部演算法重跑 E0–E5；更新圖和 demo | 🔧 |
-| 12/2–5 | 英文書面報告和簡報 | 🔧 |
+| 11/16–21 | Simulator、Reno、CUBIC、簡化版 BBR、Aurora；第一輪實驗；demo | 完成 |
+| 11/22 | 重建成可安裝的套件，加上測試與 CI；Vegas；E1 收斂實驗；排除先後順序干擾的 E4 RTT 測試；五個演算法的結果 | 完成 |
+| 11/23–25 | 照 IETF draft 實作 BBRv3（不含 ECN） | 完成 |
+| 11/24–29 | Astraea（移植與訓練）；Jury（照論文實作與訓練） | Astraea 完成；Jury 改為未來工作 |
+| 11/30–12/2 | 全部演算法重跑 E0–E5；更新圖和 demo | 完成 |
+| 12/2–5 | 英文書面報告和簡報 | 進行中 |
 | 12/6 | 繳交與報告 | |
 
 若 Astraea 或 Jury 做不完，就列為 future work，結論只涵蓋實際測過的 controllers。
