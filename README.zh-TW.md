@@ -2,14 +2,14 @@
 
 **A Convergence Analysis Through AIMD Theory**
 
-[![CI](https://github.com/chenee0713/uc_cs6043_learned-cc-convergence/actions/workflows/ci.yml/badge.svg)](https://github.com/chenee0713/uc_cs6043_learned-cc-convergence/actions/workflows/ci.yml)
+[![CI](https://github.com/cs6043-cc-team/uc_cs6043_learned-cc-convergence/actions/workflows/ci.yml/badge.svg)](https://github.com/cs6043-cc-team/uc_cs6043_learned-cc-convergence/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 CS 6043 Computer Networking（2026 秋季），University of Cincinnati — 期末專題（programming track）
 組員：陳伃汶、陳昱志· 書面報告與簡報：**2026-12-06**
 
-[English README](README.md) · [Live demo](https://chenee0713.github.io/uc_cs6043_learned-cc-convergence/) · [部署教學](docs/SETUP.zh-TW.md)
+[English README](README.md) · [Live demo](https://cs6043-cc-team.github.io/uc_cs6043_learned-cc-convergence/) · [部署教學](docs/SETUP.zh-TW.md)
 
 一個 packet-level 的網路模擬器、五種 congestion control 演算法（其中一種用 reinforcement learning 訓練），
 以及一組實驗，回答一個問題：**learned congestion controller 能不能像 AIMD 一樣收斂？**
@@ -247,7 +247,7 @@ Aurora 的 reward 只看自己的 throughput、latency、loss，沒有任何項�
 需要 Python 3.10 以上，全部只用 CPU。從全新的 Ubuntu 電腦到 GitHub Pages 的詳細步驟見 [docs/SETUP.zh-TW.md](docs/SETUP.zh-TW.md)。
 
 ```bash
-git clone https://github.com/chenee0713/uc_cs6043_learned-cc-convergence.git
+git clone https://github.com/cs6043-cc-team/uc_cs6043_learned-cc-convergence.git
 cd uc_cs6043_learned-cc-convergence
 make install                 # 建立 .venv，安裝 CPU PyTorch、Stable-Baselines3、pytest、ruff
 source .venv/bin/activate

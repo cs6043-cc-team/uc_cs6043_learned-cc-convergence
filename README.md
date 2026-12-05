@@ -2,14 +2,14 @@
 
 **A Convergence Analysis Through AIMD Theory**
 
-[![CI](https://github.com/chenee0713/uc_cs6043_learned-cc-convergence/actions/workflows/ci.yml/badge.svg)](https://github.com/chenee0713/uc_cs6043_learned-cc-convergence/actions/workflows/ci.yml)
+[![CI](https://github.com/cs6043-cc-team/uc_cs6043_learned-cc-convergence/actions/workflows/ci.yml/badge.svg)](https://github.com/cs6043-cc-team/uc_cs6043_learned-cc-convergence/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 CS 6043 Computer Networking (Fall 2026), University of Cincinnati — term project, programming track
 Team: Yu-Wen Chen, Yu-Chih Chen · Final report and presentation: **2026-12-06**
 
-[中文版 README](README.zh-TW.md) · [Live demo](https://chenee0713.github.io/uc_cs6043_learned-cc-convergence/)
+[中文版 README](README.zh-TW.md) · [Live demo](https://cs6043-cc-team.github.io/uc_cs6043_learned-cc-convergence/)
 
 A packet-level network simulator, five congestion control algorithms (one of them learned with
 reinforcement learning), and a set of experiments asking one question: **does a learned congestion
@@ -295,7 +295,7 @@ Requires Python 3.10+. Everything runs on a CPU; the policy network is a 32-16 M
 A step-by-step setup guide in Traditional Chinese, from a fresh Ubuntu machine to GitHub Pages, is in [docs/SETUP.zh-TW.md](docs/SETUP.zh-TW.md).
 
 ```bash
-git clone https://github.com/chenee0713/uc_cs6043_learned-cc-convergence.git
+git clone https://github.com/cs6043-cc-team/uc_cs6043_learned-cc-convergence.git
 cd uc_cs6043_learned-cc-convergence
 make install                 # .venv with CPU PyTorch, Stable-Baselines3, pytest, ruff
 source .venv/bin/activate

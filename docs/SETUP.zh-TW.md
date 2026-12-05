@@ -335,8 +335,8 @@ GitHub 右上角 **+ → New repository**：
 
 按 **Create repository**。
 
-> 用不同的 repo 名稱的話，要把 `README.md` 和 `README.zh-TW.md` 裡的 `chenee0713/uc_cs6043_learned-cc-convergence` 全部換掉：
-> `sed -i 's#chenee0713/uc_cs6043_learned-cc-convergence#你的帳號/你的repo名#g' README.md README.zh-TW.md`
+> 用不同的 repo 名稱的話，要把 `README.md` 和 `README.zh-TW.md` 裡的 `cs6043-cc-team/uc_cs6043_learned-cc-convergence` 全部換掉：
+> `sed -i 's#cs6043-cc-team/uc_cs6043_learned-cc-convergence#你的帳號/你的repo名#g' README.md README.zh-TW.md`
 
 ### F4. 上傳前檢查
 
@@ -356,7 +356,7 @@ git status
 
 ```bash
 git commit -m "Initial commit: simulator, classic and learned congestion control, experiments E0-E5"
-git remote add origin git@github.com:chenee0713/uc_cs6043_learned-cc-convergence.git
+git remote add origin git@github.com:cs6043-cc-team/uc_cs6043_learned-cc-convergence.git
 git push -u origin main
 ```
 
@@ -388,7 +388,7 @@ git push
 2. **Source** 選 **GitHub Actions**
 3. 到 **Actions** 分頁，左邊選 `Deploy demo to GitHub Pages` → **Run workflow**
 
-**確認**：完成後打開 `https://chenee0713.github.io/uc_cs6043_learned-cc-convergence/`，看到 demo 頁面。
+**確認**：完成後打開 `https://cs6043-cc-team.github.io/uc_cs6043_learned-cc-convergence/`，看到 demo 頁面。
 這個網址可以直接放在履歷上。
 
 ---
