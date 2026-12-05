@@ -406,15 +406,15 @@ the controllers actually tested.
 1. M. Allman, V. Paxson, E. Blanton. *TCP Congestion Control.* RFC 5681, 2009.
 2. L. Xu, S. Ha, I. Rhee, V. Goel, L. Eggert. *CUBIC for Fast and Long-Distance Networks.* RFC 9438, 2023.
 3. L. S. Brakmo, L. L. Peterson. *TCP Vegas: End to End Congestion Avoidance on a Global Internet.* IEEE JSAC 13(8), 1995.
-4. N. Cardwell, Y. Cheng, C. S. Gunn, S. H. Yeganeh, V. Jacobson. *BBR: Congestion-Based Congestion Control.* ACM Queue 14(5), 2016; N. Cardwell et al. *BBR Congestion Control.* IETF draft-ietf-ccwg-bbr.
+4. N. Cardwell, Y. Cheng, C. S. Gunn, S. H. Yeganeh, V. Jacobson. *BBR: Congestion-Based Congestion Control.* ACM Queue 14(5), 2016; N. Cardwell, I. Swett, J. Beshay. *BBR Congestion Control.* IETF Internet-Draft draft-ietf-ccwg-bbr-06, 2026 (work in progress).
 5. N. Jay, N. Rotman, B. Godfrey, M. Schapira, A. Tamar. *A Deep Reinforcement Learning Perspective on Internet Congestion Control.* ICML 2019. https://github.com/PCCproject/PCC-RL
 6. D.-M. Chiu, R. Jain. *Analysis of the Increase and Decrease Algorithms for Congestion Avoidance in Computer Networks.* Computer Networks and ISDN Systems 17(1), 1989.
 7. R. Ware, M. K. Mukerjee, S. Seshan, J. Sherry. *Modeling BBR's Interactions with Loss-Based Congestion Control.* IMC 2019.
 8. S. Abbasloo, C.-Y. Yen, H. J. Chao. *Classic Meets Modern: A Pragmatic Learning-Based Congestion Control for the Internet.* SIGCOMM 2020.
 9. C.-Y. Yen, S. Abbasloo, H. J. Chao. *Computers Can Learn from the Heuristic Designs and Master Internet Congestion Control.* SIGCOMM 2023.
-10. X. Liao, H. Tian, C. Zeng, X. Wan, K. Chen. *Towards Fair and Efficient Learning-based Congestion Control (Astraea).* arXiv:2403.01798, 2024.
+10. X. Liao, H. Tian, C. Zeng, X. Wan, K. Chen. *Astraea: Towards Fair and Efficient Learning-based Congestion Control.* EuroSys 2024. arXiv:2403.01798.
 11. H. Tian et al. *Achieving Fairness Generalizability for Learning-based Congestion Control with Jury.* EuroSys 2025.
-12. M. Mazilu, L. Giacomoni, G. Parisis. *Learning-Based vs Human-Derived Congestion Control: An In-Depth Experimental Study.* arXiv:2510.25105 (extends INFOCOM 2024).
+12. M. Mazilu, L. Giacomoni, G. Parisis. *Learning-Based vs Human-Derived Congestion Control: An In-Depth Experimental Study.* arXiv:2510.25105, 2025. Extends L. Giacomoni, G. Parisis, *Reinforcement Learning-based Congestion Control: A Systematic Evaluation of Fairness, Efficiency and Responsiveness*, IEEE INFOCOM 2024.
 13. X. Qin, Y. Wang, L. Shangguan. *CCA Reimagined: An Exploratory Study of Large Language Models for Congestion Control.* arXiv:2604.03857, 2026.
 14. N. Rozen-Schiff, L. Schiff, S. Schmid. *Utility Function is All You Need: LLM-based Congestion Control.* arXiv:2603.10357, 2026.
 15. R. Netravali et al. *Mahimahi: Accurate Record-and-Replay for HTTP.* USENIX ATC 2015. https://github.com/ravinet/mahimahi
