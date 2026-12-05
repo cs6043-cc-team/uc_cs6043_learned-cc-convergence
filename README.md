@@ -11,11 +11,11 @@ Team: Yu-Wen Chen, Yu-Chih Chen · Final report and presentation: **2026-12-06**
 
 [Live demo](https://cs6043-cc-team.github.io/uc_cs6043_learned-cc-convergence/) · [Setup guide](docs/SETUP.md)
 
-A packet-level network simulator, five congestion control algorithms (one of them learned with
+A packet-level network simulator, six congestion control algorithms (four hand-designed, two learned with
 reinforcement learning), and a set of experiments asking one question: **does a learned congestion
 controller converge the way AIMD does?**
 
-<p align="center"><img src="figures/e5_phase_plane.png" alt="Chiu-Jain phase plane: Reno, CUBIC and BBR converge to the fair point; Vegas favours the second flow; Aurora stays near where it started" width="100%"></p>
+<p align="center"><img src="figures/e5_phase_plane.png" alt="Chiu-Jain phase plane: Reno, CUBIC and BBRv3 converge to the fair point; Vegas favours the second flow; Aurora and Astraea mostly stay near where they start" width="100%"></p>
 
 ---
 
@@ -146,148 +146,116 @@ Every metric is reported inside and outside the learned controller's **training 
 | **E2** Stay (J2) | Does it adapt to different links? | One flow; bandwidth 25–4,000 pkt/s; one-way delay 5 ms–1 s; three real LTE traces [15], raw and rescaled |
 | **E3** Random loss (J2) | Does non-congestion loss push it off the point? | One flow; random loss 0–10 % |
 | **E4** Share (J3) | Do flows converge to equal shares? | 2 and 4 flows of one algorithm with staggered starts; two flows with 2× and 4× RTT starting together; one flow vs. one CUBIC flow at 0.5–5 BDP of buffer, both start orders |
-| **E5** Phase plane (J1 + J3) | Do two flows move toward the fair point? | Two flows from five unequal starting rates |
+| **E5** Phase plane (J1 + J3) | Do two flows move toward the fair point? | Two flows from five starting rate pairs, equal and unequal |
 
 Single-flow runs use 3 random seeds and multi-flow runs 5; learned controllers are trained with 2 seeds.
 
-**Hypothesis.** Controllers with an explicit convergence mechanism (Reno, CUBIC, Vegas, BBR, Jury)
+**Hypothesis.** Controllers with an explicit convergence mechanism (Reno, CUBIC, Vegas, BBRv3; Jury as future work)
 converge inside and outside the training range; controllers whose fairness exists only in the
 reward (Aurora, Astraea) converge, if at all, only inside it. This hypothesis is ours: it is
 motivated by [10, 11, 12] but not stated in any of them.
 
 ## 6. Results
 
-All numbers come from the runs in this repository on the lab server (`ccsim run`, then `ccsim figures`;
-full table in `results/summary.json`). "Aurora" gives the range over the two trained seeds.
+All numbers come from the runs on the lab server after BBRv3 and Astraea were added (`ccsim run`, then
+`ccsim figures`; the full table is written to `results/summary.json`). Ranges for a learned controller
+cover its two trained seeds.
 
 ### E0 Validation — the simulator reproduces textbook behaviour
 
 | Check | Result |
 |---|---|
-| Reno cwnd: AIMD sawtooth halving at BDP + queue; CUBIC: concave/convex growth around W_max | Reproduced: [`figures/validate_windows.png`](figures/validate_windows.png) |
-| Reno throughput under random loss vs. the Mathis formula [17] | within 5–11 % for p = 0.2–5 % |
+| Reno cwnd: AIMD sawtooth; CUBIC: concave/convex growth around W_max; BBRv3: probing cycles | Reproduced: [`figures/validate_windows.png`](figures/validate_windows.png) |
+| Reno throughput under random loss vs. the Mathis formula [17] | Within 5–11 % for p = 0.2–5 % ([`figures/validate_mathis.png`](figures/validate_mathis.png)) |
 | Vegas keeps α–β packets queued | 4.0 packets (α = 2, β = 4) |
-| Two flows of each classic algorithm, second starts 20 s later | Jain's index: Reno 1.000, CUBIC 0.983, Vegas 0.977, BBR 0.997 |
+| Two flows of each hand-designed algorithm | Jain's index ≥ 0.977 |
 
-### E1 Find — Aurora's end point depends on where it starts
+The differences below therefore come from the algorithms, not from the simulator.
+
+### E1 Find — learned end points depend on where they start, even inside the training range
 
 ![E1](figures/e1_convergence.png)
 
-| Link | In training range? | Reno, CUBIC, Vegas, BBR | Aurora |
-|---|---|---|---|
-| 50 pkt/s, 50 ms | No | 0.98–1.00 utilization from every start | 0.47 from every start: converges, but to the wrong point |
-| 300 pkt/s, 50 ms | **Yes** | 0.98–1.00 from every start | 0.09 when started at ≤ 0.25–0.5× capacity; ≈ 1.00 otherwise |
-| 300 pkt/s, 250 ms | **Yes** | 0.91–1.00 from every start | 0.04–0.09 from 0.1×, 0.45–0.79 from 0.25×, 0.93–0.99 from 0.5×, ≈ 1.00 from ≥ 1× |
-| 2,000 pkt/s, 50 ms | No | 0.97–1.00 from every start | seed 0: 0.02 from 0.1×, 1.00 otherwise; seed 1: 0.99–1.00 |
+One flow is started at 0.1–2× the bottleneck bandwidth on four links; a flat line means convergence.
 
-Started above capacity (1.5–2×), Aurora fills the link but keeps **5.1–12.2 % loss** for the whole run on
-every link; the hand-designed algorithms stay at about 1 % or less. Started well below capacity, it stays
-there. The spread of final utilization across starting points is ≤ 0.001 for every hand-designed
-algorithm and up to **0.98** for Aurora.
+| | Spread of final utilization across starting points |
+|---|---|
+| Reno, CUBIC, Vegas, BBRv3 | ≤ 0.002 on every link |
+| Aurora | Up to 0.98. Started at 0.1× capacity on a 300 pkt/s link, inside its training range, it stays at 9 % |
+| Astraea | Seed 0: 0.0001 and seed 1: 0.88 on the one link inside its range; up to 0.99 outside |
 
-### E2 Stay — Aurora underuses links inside its own training range
-
-![E2](figures/e2_link_sweep.png)
-
-| Bandwidth (pkt/s) | 25 | 50 | 100 | 200 | 300 | 500 | 1,000–4,000 |
-|---|---|---|---|---|---|---|---|
-| In training range? | No | No | Yes | Yes | Yes | Yes | No |
-| Reno / CUBIC / Vegas | 0.69 / 0.84 / 0.90 | 0.99 / 1.00 / 1.00 | ≥ 0.99 | ≥ 0.99 | ≥ 0.99 | ≥ 0.99 | 1.00 |
-| BBR | 0.98 | 0.99 | 0.98 | 0.98 | 0.97 | 0.97 | 0.97 |
-| Aurora | 0.80–0.81 | 0.47 | 0.25–0.75 | 0.71 | 0.70 | 0.99–1.00 | 1.00 |
-
-On fast links Aurora fills the pipe but keeps 2.3–2.8 % loss, where CUBIC stays below 0.1 % and BBR and Vegas at 0.
-On real LTE traces ([`figures/e2_traces.png`](figures/e2_traces.png)) every hand-designed algorithm reaches
-0.89–1.00 utilization; Aurora reaches 0.65–0.94 on the raw traces and **0.13–0.93** when they are rescaled to a
-300 pkt/s mean, which is inside its training range.
-
-### E3 Random loss — Aurora tolerates it up to a point, starting from 70 %
-
-![E3](figures/e3_random_loss.png)
-
-| Random loss | 0 % | 1 % | 2 % | 3 % | 5 % | 10 % |
-|---|---|---|---|---|---|---|
-| Reno | 1.00 | 0.41 | 0.29 | 0.24 | 0.18 | 0.12 |
-| CUBIC | 1.00 | 0.44 | 0.32 | 0.26 | 0.19 | 0.12 |
-| Vegas | 1.00 | 0.63 | 0.45 | 0.37 | 0.30 | 0.21 |
-| BBR (simplified v3) | 0.97 | 0.99 | 0.95 | 0.87 | 0.59 | 0.20 |
-| BBR (v1 behaviour) | 0.97 | 0.99 | 0.98 | 0.97 | 0.96 | 0.91 |
-| Aurora | 0.70 | 0.70 | 0.70 | 0.53–0.69 | 0.12–0.68 | 0.08 |
-
-Loss-based algorithms collapse as the Mathis formula predicts. Both Aurora models ignore 0–2 % loss, so
-they beat CUBIC there; one model holds up to 5 %, the other drops at 3 %. Neither uses more than 70 % of
-this link to begin with. This partly reproduces [12].
-
-### E4 Share — Aurora flows do not share
-
-![E4](figures/e4_fairness.png)
-
-| Jain's index | Reno | CUBIC | Vegas | BBR | Aurora |
-|---|---|---|---|---|---|
-| 2 flows, staggered starts | 1.000 | 0.999 | 0.976 | 1.000 | 0.57–0.63 |
-| 4 flows, staggered starts | 1.000 | 0.991 | 0.715 | 0.973 | 0.46–0.54 |
-
-With two flows starting **together** at 2× and 4× RTT (the earlier version of this test confounded RTT
-with start order), the long-RTT flow's share is 0.24–0.39 for Reno (the classic RTT bias), 0.44–0.45 for
-CUBIC (RTT-fair by design), 0.82–0.90 for BBR (bias toward long RTT, as reported in the literature) and
-**0.98** for Aurora. Against one CUBIC flow, Aurora takes 37–51 % of the link; BBR takes 84–88 % with shallow
-buffers and 47–49 % with deep ones, consistent with [7].
-
-### E5 Phase plane — hand-designed flows move to the fair point, Aurora stays put
+### E5 Phase plane — hand-designed flows move to the fair point; learned flows mostly stay where they start
 
 ![E5](figures/e5_phase_plane.png)
 
-| Start (× capacity) | Reno | CUBIC | BBR | Vegas | Aurora seed 0 | Aurora seed 1 |
-|---|---|---|---|---|---|---|
-| (0.8, 0.2) | (150, 150) | (164, 136) | (149, 145) | (41, 259) | (276, 24) | (274, 25) |
-| (0.5, 0.5) | (150, 150) | (134, 166) | (155, 138) | (61, 239) | (27, 27) | **(25, 274)** |
-| (0.3, 0.1) | (150, 150) | (143, 157) | (146, 147) | (89, 211) | (27, 27) | (27, 27) |
+| End (pkt/s) | Reno | CUBIC | BBRv3 | Vegas | Aurora s0 | Aurora s1 | Astraea s0 | Astraea s1 |
+|---|---|---|---|---|---|---|---|---|
+| Start (0.8, 0.2) | (150, 150) | (164, 136) | (148, 144) | (41, 259) | (276, 24) | (274, 25) | (277, 23) | (241, 15) |
+| Start (0.5, 0.5) | (150, 150) | (134, 166) | (148, 145) | (61, 239) | (27, 27) | **(25, 274)** | (97, 199) | (128, 128) |
+| Start (0.3, 0.1) | (150, 150) | (143, 157) | (147, 145) | (89, 211) | (27, 27) | (27, 27) | (276, 24) | (19, 19) |
 
-End points in pkt/s on a 300 pkt/s link. Reno lands exactly on the fair point from every start, CUBIC and BBR
-close to it. Aurora ends where it started: the larger flow stays larger, two flows started low both stay at
-9 % of the link, and in one case two flows started at **identical** rates end at 25 and 274 pkt/s.
+End points on a 300 pkt/s link, whose fair and full point is (150, 150). Reno lands exactly on it from every
+start; CUBIC and BBRv3 end close to it. Aurora ends where it started: the larger flow stays larger, two flows
+started low both stay at 9 % of the link, and two flows started at **identical** rates end at 25 and 274 pkt/s.
+Astraea's seed 1 ends fair from three of the five starts, seed 0 from none.
+
+### Astraea — fairness in the reward holds only in the conditions it was trained on
+
+| Condition | Like training? | Seed 0 | Seed 1 |
+|---|---|---|---|
+| 2 flows, staggered, start at cwnd 10 (E4) · Jain | Yes | 0.99 | 0.56 |
+| One flow, 300 pkt/s, base RTT 100 ms (E1) · spread | Yes | 0.0001 | 0.88 |
+| Two flows from unequal rates (E5) · fair ends | No: new starts | 0 of 5 | 3 of 5 |
+| 4 flows (E4) · Jain | Partly | 0.76 | 0.34 |
+| Base RTT ≥ 200 ms (E2) · utilization | No: RTT > 140 ms | 0.002–0.03 | 0.002–0.03 |
+| Long-RTT flow's share, 2× RTT (E4) | Partly | 0.02 | 0.03 |
+
+This is our re-implementation, scaled to this simulator, and its two seeds differ widely. The original paper
+reports much better fairness in its own emulation, so we do not claim that the original Astraea is unfair.
+
+### E4 Share — learned flows do not share the link equally
+
+![E4](figures/e4_fairness.png)
+
+| Test | Reno | CUBIC | Vegas | BBRv3 | Aurora | Astraea |
+|---|---|---|---|---|---|---|
+| Jain's index, 2 flows | 1.000 | 0.999 | 0.976 | 0.999 | 0.57–0.63 | 0.56–0.99 |
+| Jain's index, 4 flows | 1.000 | 0.991 | 0.715 | 0.963 | 0.46–0.54 | 0.34–0.76 |
+| Long-RTT flow's share, 2× RTT | 0.39 | 0.45 | 0.64 | 0.82 | 0.98 | 0.02–0.03 |
+| Share against CUBIC, 0.5–5 BDP | 0.12–0.42 | — | 0.07–0.36 | 0.45–0.54 | 0.37–0.51 | 0.01–0.37 |
+
+Consistent with the literature: Reno penalizes long-RTT flows, BBR favours them, and BBRv3 shares about evenly
+with CUBIC at every buffer size [7]. Vegas is unfair too: a late flow measures the base RTT with the queue
+already occupied, overestimates it, and claims more.
+
+### E2 Stay and E3 Random loss — tolerant of random loss, but under-use changing links
+
+![E3](figures/e3_random_loss.png) ![E2 traces](figures/e2_traces.png)
+
+- At 1 % random loss: CUBIC 0.44 utilization (as the Mathis formula predicts), BBRv3 0.85, Aurora 0.70, Astraea 0.55–0.97.
+- On LTE traces rescaled to a 300 pkt/s mean: hand-designed 0.92–1.00, Aurora 0.13–0.93, Astraea 0.04–0.92.
+  When capacity falls and recovers, the learned controllers often do not climb back.
+- The link sweep is in [`figures/e2_link_sweep.png`](figures/e2_link_sweep.png).
 
 ### Discussion
 
-**The working explanation.** AIMD removes the dependence on the starting point by construction:
-multiplicative decrease cuts the larger flow by more, so each loss event moves two flows toward the fairness
-line. Aurora's reward scores only its own throughput, latency and loss. Nothing in it rewards moving toward
-a fair share, and from the policy's point of view holding the current rate is a locally safe choice:
-once queueing delay and loss are stable, its observations no longer change, and neither does its action.
-The single-flow failures (E1, E2) and the multi-flow failures (E4, E5) are two faces of the same missing
-convergence property.
+**Our explanation: nothing in a learned policy pulls flows toward a fair share.** In AIMD, multiplicative
+decrease cuts the larger flow by more, so convergence is built into the rule and the start cannot matter.
+Aurora's reward scores only its own flow, and it trains alone. Astraea rewards fairness, but learns it only for
+the situations seen in training. And once the queue is steady, a policy's observations stop changing, so its
+action stops changing: holding the current rate looks "safe", whatever that rate is.
 
-**Not only outside the training range.** The proposal expected failures outside the training range. In our
-runs Aurora fails *inside* it as well (100–300 pkt/s, 50–250 ms), and outside it at 50 pkt/s it converges
-reliably — to the wrong point. "Fail to generalize" is therefore better described as "fail to converge".
+**Not only outside the training range.** Aurora fails to find the operating point on a link inside its training
+range, and Astraea's two seeds disagree on the one link inside its range. "Fails to generalize" is therefore
+better described as "fails to converge".
 
-**An explicit mechanism is necessary but not sufficient.** Vegas has a convergence rule — each flow keeps
-α–β packets queued — yet it is the least fair hand-designed algorithm here (Jain 0.715 with 4 flows; in E5
-the second flow always ends with 70–87 % of the link). Its rule depends on an accurate estimate of the base
-RTT, and a flow that starts while the queue is already occupied overestimates it and claims more. This is a
-known Vegas weakness, and it refines our hypothesis: a convergence mechanism helps only when the signal it
-relies on is measured correctly. Jury's fixed rule, which relies on an estimate of each flow's bandwidth
-share, should be examined with this in mind.
+**An explicit rule is necessary but not sufficient.** Vegas has a convergence rule, yet it is the least fair
+hand-designed algorithm here (Jain 0.715 with 4 flows), because its rule depends on an accurate base-RTT
+estimate. A convergence mechanism helps only when the signal it relies on is measured correctly; Jury's fixed
+rule should be examined with this in mind.
 
-**Same code, different machine.** We ran the whole pipeline twice: once in a development environment and
-once on the lab server, where Aurora was retrained from scratch with the same seeds but different PyTorch
-builds and CPUs. Every hand-designed result was identical to the last digit. Aurora's qualitative behaviour
-was the same, but individual numbers moved: utilization at 100 pkt/s was 0.52 in the first run and 0.25 on the
-lab server; from 0.1× capacity on the 2,000 pkt/s link it was 0.94 and 0.02. For a deployed controller, a
-policy whose behaviour depends on incidental details of its training run is itself a reliability problem.
-
-**Agreement with prior work.**
-
-| Finding in [12] | Our result |
-|---|---|
-| Learned controllers lose fairness outside the training range | Reproduced, and also observed inside the training range |
-| Learned controllers resist random loss better than CUBIC and BBRv3 | Reproduced against CUBIC up to 2 % loss (one model up to 5 %); against our simplified BBR only by one model at 5 % |
-
-Also consistent with the literature: Reno's bias against long-RTT flows, BBR's bias toward them, BBR's
-dominance over CUBIC in shallow buffers [7], and Vegas losing to CUBIC in every buffer size.
-
-**Open question.** These results come from Aurora retrained by us. Four trained models (two seeds on two
-machines) show the same behaviour, but the authors' original model may differ.
+**Agreement with prior work [12].** Learned controllers lose fairness outside the training range: reproduced,
+and also observed inside it. Learned controllers resist random loss better than CUBIC: reproduced.
 
 ## 7. Quick start (Ubuntu)
 
@@ -307,11 +275,12 @@ ccsim run --procs 4          # E1-E5 with the trained policies in models/ (about
 ccsim figures                # figures/*.png and results/summary.json
 ```
 
-Retrain Aurora instead of using the shipped policies (about 20–60 min per seed on one core, depending on the CPU; on the same machine and software versions, the same seed gives a bit-for-bit identical policy):
+Retrain the learned models instead of using the shipped policies (about 20–60 min per seed on one core, depending on the CPU; on the same machine and software versions, the same seed gives a bit-for-bit identical policy):
 
 ```bash
 ccsim train --seed 0 --steps 4000000     # -> models/aurora_s0_policy.json
 ccsim train --seed 1 --steps 4000000
+ccsim train --algo astraea --seed 0     # -> models/astraea_s0_policy.json
 ```
 
 Try one scenario by hand:
@@ -341,8 +310,8 @@ python -m http.server -d demo 8000      # open http://localhost:8000
 | Area | What is in the repository |
 |---|---|
 | **Simulation** | Discrete-event, packet-level simulator with a heap-based event queue; drop-tail queue, random loss, per-flow RTT offsets; time-varying capacity from real traces, with departure times solved on the cumulative-capacity curve so packets wait through outages |
-| **Protocols** | Reno, CUBIC (RFC 9438), Vegas, BBR (v1 state machine + v3 loss bound), implemented from the RFCs and papers |
-| **Reinforcement learning** | Gymnasium environment reproducing Aurora's observation, action and reward; PPO training with Stable-Baselines3; trained policies exported to framework-free numpy JSON for inference |
+| **Protocols** | Reno, CUBIC (RFC 9438), Vegas and BBRv3 (draft-ietf-ccwg-bbr-06, no ECN), implemented from the RFCs, papers and draft; the original BBR behaviour is kept as a reference |
+| **Reinforcement learning** | Gymnasium environment reproducing Aurora's observation, action and reward; PPO training with Stable-Baselines3; Astraea re-implemented as multi-agent DDPG with a shared actor and a centralized critic; trained policies exported to framework-free numpy JSON for inference |
 | **Experiment design** | Six experiments mapped to explicit research questions; multiple seeds; parallel execution with `multiprocessing`; a `--quick` mode for CI |
 | **Testing** | 27 pytest tests: link model, trace outages, each algorithm's textbook behaviour, RL environment contract, policy round-trip, end-to-end pipeline, and a regression test for a CUBIC bug found during development |
 | **Code quality** | `src/` layout, type hints, `ruff` lint and format, installable package with a `ccsim` CLI |
@@ -355,17 +324,20 @@ Repository layout:
 ```
 src/ccsim/
   network.py          simulator: link, queue, event loop, logging
-  senders/classic.py  Reno, CUBIC, Vegas, BBR
+  senders/classic.py  Reno, CUBIC, Vegas, original BBR
+  senders/bbr3.py     BBRv3
   senders/aurora.py   Aurora sender and numpy policy
+  senders/astraea.py  Astraea sender and numpy policy
   env.py              Gymnasium training environment
-  train.py            PPO training
+  train.py            Aurora training (PPO)
+  astraea_train.py    Astraea training (multi-agent DDPG)
   experiments.py      E1-E5
   validate.py         E0
   figures.py          plots and summary
   demo_export.py      data for the demo page
   cli.py              `ccsim` command
 tests/                pytest suite
-models/               trained Aurora policies and training curves
+models/               trained Aurora and Astraea policies and training curves
 demo/                 interactive replay page (GitHub Pages)
 figures/, results/    outputs
 scripts/get_traces.sh trace download
@@ -380,7 +352,7 @@ scripts/get_traces.sh trace download
 | Nov 23–25 | BBRv3 per the IETF draft (no ECN) | Done |
 | Nov 24–29 | Astraea (port and train); Jury (implement from the paper and train) | Astraea done; Jury moved to future work |
 | Nov 30–Dec 2 | Rerun E0–E5 with all algorithms; update figures and demo | Done |
-| Dec 2–5 | Final report and slides (English) | In progress |
+| Dec 2–5 | Final report and slides (English) | Done |
 | Dec 6 | Submission and presentation | |
 
 If Astraea or Jury cannot be finished, it becomes future work and the conclusions are limited to
@@ -397,8 +369,9 @@ the controllers actually tested.
 
 - Results come from a simulator with one bottleneck, not a testbed.
 - Loss detection is idealized: a sender learns of a lost packet one RTT after sending it; no timeouts, no SACK.
-- Learned controllers are retrained or re-implemented by us and may differ from the authors' models.
-- BBR is a simplified version (v1 state machine + v3 loss bound); CUBIC has no HyStart; Vegas uses a simplified slow start.
+- Learned controllers are retrained or re-implemented by us and may differ from the authors' models; Astraea is a scaled re-implementation.
+- BBRv3 follows the IETF draft without ECN; CUBIC has no HyStart; Vegas uses a simplified slow start.
+- Jury (learned control with a fixed rule) was not tested.
 - Rates are low (hundreds of packets per second) to keep the Python simulator fast, as in Aurora's own simulator.
 
 ## 12. References
