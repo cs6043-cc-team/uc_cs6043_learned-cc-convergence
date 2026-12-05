@@ -9,7 +9,7 @@
 CS 6043 Computer Networking (Fall 2026), University of Cincinnati — term project, programming track
 Team: Yu-Wen Chen, Yu-Chih Chen · Final report and presentation: **2026-12-06**
 
-[Live demo](https://cs6043-cc-team.github.io/uc_cs6043_learned-cc-convergence/) · [Setup guide](docs/SETUP.md)
+[Live demo](https://cs6043-cc-team.github.io/uc_cs6043_learned-cc-convergence/) · [Final report (PDF)](demo/CS6043_Final_Report.pdf) · [Setup guide](docs/SETUP.md)
 
 A packet-level network simulator, six congestion control algorithms (four hand-designed, two learned with
 reinforcement learning), and a set of experiments asking one question: **does a learned congestion
